@@ -1,0 +1,3464 @@
+<!DOCTYPE html>
+<html lang="pt-BR" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GlicoDia — Blood Glucose & Wellness</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.35s ease;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pop-in {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.88); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .status-surface {
+      transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .tone-good-bg {
+      background-color: rgba(34, 197, 94, 0.14) !important;
+      border-color: rgba(34, 197, 94, 0.55) !important;
+    }
+    .tone-warn-bg {
+      background-color: rgba(234, 179, 8, 0.16) !important;
+      border-color: rgba(234, 179, 8, 0.6) !important;
+    }
+    .tone-danger-bg {
+      background-color: rgba(239, 68, 68, 0.15) !important;
+      border-color: rgba(239, 68, 68, 0.6) !important;
+    }
+    .ambient-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity 0.35s ease, background 0.35s ease;
+    }
+    .ambient-overlay.active-good {
+      opacity: 1;
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.22) 0%, rgba(34, 197, 94, 0.06) 65%, transparent 100%);
+    }
+    .ambient-overlay.active-warn {
+      opacity: 1;
+      background: linear-gradient(180deg, rgba(234, 179, 8, 0.24) 0%, rgba(234, 179, 8, 0.07) 65%, transparent 100%);
+    }
+    .ambient-overlay.active-danger {
+      opacity: 1;
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.26) 0%, rgba(239, 68, 68, 0.08) 65%, transparent 100%);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.7;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; }
+      .print-card { border: 1px solid #ccc !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div id="ambient-overlay" class="ambient-overlay no-print"></div>
+
+  <!-- App Shell -->
+  <div class="max-w-lg mx-auto min-h-screen flex flex-col relative z-10 pb-24">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-[var(--background)]/95 backdrop-blur border-b border-[var(--border)] px-4 py-3 no-print">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+              <path d="M8 14h2l1.5-3 2 5 1.5-2h1"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-semibold leading-tight truncate">GlicoDia</h1>
+            <p id="header-subtitle" class="text-xs text-[var(--muted-foreground)] truncate" data-i18n="appSubtitle"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select id="header-lang-select" aria-label="Language"
+            class="px-2 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--primary)] max-w-[116px]"></select>
+          <button id="btn-settings" type="button" data-i18n-aria="settingsTitle" class="p-2 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:opacity-80 transition shrink-0">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="flex-1 px-4 pt-4 space-y-4">
+      <!-- Banner educativo discreto -->
+      <div id="demo-banner" class="flex items-start justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] no-print">
+        <div class="leading-relaxed">
+          <span class="font-medium text-[var(--foreground)]" data-i18n="demoLoaded"></span>
+          <span data-i18n="medicalDisclaimer"></span>
+        </div>
+        <button id="btn-dismiss-banner" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 shrink-0" aria-label="Close">✕</button>
+      </div>
+
+      <!-- TAB: HOME -->
+      <section id="view-home" class="space-y-4 fade-in">
+        <!-- Last reading -->
+        <div id="home-last-card" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 status-surface print-card">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]" data-i18n="lastReading"></span>
+            <span id="home-last-status" class="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-[var(--border)]">--</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="home-last-emoticon" class="shrink-0"></div>
+              <div class="flex items-baseline gap-1.5 min-w-0">
+                <span id="home-last-value" class="text-4xl font-bold tabular-nums tracking-tight">--</span>
+                <span class="text-sm text-[var(--muted-foreground)] unit-label">mg/dL</span>
+              </div>
+            </div>
+            <button id="btn-quick-add" type="button" class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 transition shrink-0" data-i18n="addBtn"></button>
+          </div>
+          <div class="mt-3 pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <span id="home-last-context">--</span>
+            <span id="home-last-time">--</span>
+          </div>
+          <div id="home-last-feeling-row" class="mt-2 flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <!-- Daily check-in -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold" data-i18n="howAreYouToday"></h2>
+              <p class="text-xs text-[var(--muted-foreground)]" data-i18n="howAreYouSub"></p>
+            </div>
+            <span id="checkin-saved-badge" class="hidden text-xs font-medium text-[var(--success)]" data-i18n="saved"></span>
+          </div>
+          <div id="home-mood-chips" class="flex flex-wrap gap-2"></div>
+          <div class="pt-1 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]" data-i18n="energyLevel"></span>
+              <span id="home-energy-label" class="font-medium tabular-nums">3/5</span>
+            </div>
+            <div id="home-energy-buttons" class="grid grid-cols-5 gap-1.5"></div>
+          </div>
+          <div class="flex items-center justify-end gap-2">
+            <button id="btn-save-checkin" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] text-xs font-medium hover:opacity-90 transition" data-i18n="saveCheckin"></button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3">
+            <div class="text-xs text-[var(--muted-foreground)]" data-i18n="avg7d"></div>
+            <div id="kpi-avg" class="text-xl font-bold tabular-nums mt-0.5">--</div>
+            <div class="text-xs text-[var(--muted-foreground)] unit-label">mg/dL</div>
+          </div>
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3">
+            <div class="text-xs text-[var(--muted-foreground)]" data-i18n="inRange"></div>
+            <div id="kpi-tir" class="text-xl font-bold tabular-nums mt-0.5">--%</div>
+            <div class="text-xs text-[var(--muted-foreground)]" data-i18n="days7"></div>
+          </div>
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3">
+            <div class="text-xs text-[var(--muted-foreground)]" data-i18n="energy"></div>
+            <div id="kpi-energy" class="text-xl font-bold tabular-nums mt-0.5">--</div>
+            <div class="text-xs text-[var(--muted-foreground)]" data-i18n="avgOutOf5"></div>
+          </div>
+        </div>
+
+        <!-- Mini trend chart -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="min-w-0">
+              <h2 class="text-sm font-semibold truncate" data-i18n="trendTitle"></h2>
+              <p class="text-xs text-[var(--muted-foreground)]" data-i18n="trendSub"></p>
+            </div>
+            <button id="btn-go-charts" type="button" class="text-xs font-medium text-[var(--link)] hover:underline shrink-0" data-i18n="seeAll"></button>
+          </div>
+          <div class="w-full" dir="ltr">
+            <canvas id="canvas-home-trend" class="w-full block" style="height: 175px;"></canvas>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1)"></span><span data-i18n="legendGlucose"></span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--chart-2)"></span><span data-i18n="legendEnergy"></span></span>
+          </div>
+        </div>
+
+        <!-- Smart insight -->
+        <div id="home-insight-card" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 text-xs leading-relaxed">
+          <div class="font-semibold text-sm mb-1" data-i18n="smartSummary"></div>
+          <p id="home-insight-text" class="text-[var(--muted-foreground)]">--</p>
+        </div>
+      </section>
+
+      <!-- TAB: ADD -->
+      <section id="view-add" class="hidden space-y-4 fade-in">
+        <form id="form-entry" class="space-y-4">
+          <div id="form-glucose-card" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 status-surface">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold" data-i18n="newReading"></h2>
+              <span id="form-live-status" class="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]" data-i18n="enterValue"></span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <input id="input-glucose" type="number" inputmode="decimal" step="any" required placeholder="110"
+                class="w-full text-3xl font-bold tabular-nums px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              <button id="btn-toggle-unit" type="button" class="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold unit-label shrink-0 hover:opacity-80 transition">mg/dL</button>
+            </div>
+
+            <!-- Live colored emoticon banner -->
+            <div id="form-emoticon-banner" class="hidden rounded-2xl border p-3.5 flex items-center gap-3 status-surface pop-in">
+              <div id="form-emoticon-icon" class="shrink-0"></div>
+              <div class="min-w-0 space-y-0.5">
+                <div id="form-emoticon-title" class="text-sm font-bold leading-snug">--</div>
+                <p id="form-emoticon-desc" class="text-xs leading-relaxed text-[var(--foreground)]/90">--</p>
+              </div>
+            </div>
+
+            <!-- Color legend -->
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted-foreground)]">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#22c55e"></span><span data-i18n="legendGreen"></span></span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#eab308"></span><span data-i18n="legendYellow"></span></span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background:#ef4444"></span><span data-i18n="legendRed"></span></span>
+            </div>
+
+            <div class="space-y-1.5 pt-1">
+              <label class="block text-xs font-medium text-[var(--muted-foreground)]" data-i18n="measurementMoment"></label>
+              <div id="form-context-chips" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <div>
+                <label for="input-date" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1" data-i18n="date"></label>
+                <input id="input-date" type="date" required class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs" />
+              </div>
+              <div>
+                <label for="input-time" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1" data-i18n="time"></label>
+                <input id="input-time" type="time" required class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs" />
+              </div>
+            </div>
+          </div>
+
+          <div id="form-feeling-card" class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 status-surface">
+            <div>
+              <h2 class="text-sm font-semibold" data-i18n="howFeelingNow"></h2>
+              <p class="text-xs text-[var(--muted-foreground)]" data-i18n="howFeelingSub"></p>
+            </div>
+            <div id="form-mood-chips" class="flex flex-wrap gap-2"></div>
+
+            <div class="pt-1 space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[var(--muted-foreground)]" data-i18n="energyLevel"></span>
+                <span id="form-energy-label" class="font-medium tabular-nums">3/5</span>
+              </div>
+              <div id="form-energy-buttons" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+
+            <div>
+              <label for="input-note" class="block text-xs font-medium text-[var(--muted-foreground)] mb-1" data-i18n="notesOptional"></label>
+              <textarea id="input-note" rows="2" data-i18n-placeholder="notePlaceholder"
+                class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs resize-none focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"></textarea>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold hover:opacity-90 transition" data-i18n="saveRecord"></button>
+        </form>
+      </section>
+
+      <!-- TAB: CHARTS -->
+      <section id="view-charts" class="hidden space-y-4 fade-in">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold" data-i18n="analysisTitle"></h2>
+          <div id="period-selector" class="flex items-center gap-1 p-1 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs">
+            <button type="button" data-days="7" class="period-btn px-2.5 py-1 rounded-lg font-medium">7d</button>
+            <button type="button" data-days="14" class="period-btn px-2.5 py-1 rounded-lg font-medium">14d</button>
+            <button type="button" data-days="30" class="period-btn px-2.5 py-1 rounded-lg font-medium">30d</button>
+            <button type="button" data-days="0" class="period-btn px-2.5 py-1 rounded-lg font-medium" data-i18n="allPeriod"></button>
+          </div>
+        </div>
+
+        <!-- Combined chart -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-2.5">
+          <div>
+            <h3 class="text-sm font-semibold" data-i18n="mainChartTitle"></h3>
+            <p class="text-xs text-[var(--muted-foreground)]" data-i18n="mainChartSub"></p>
+          </div>
+          <div class="relative w-full" dir="ltr">
+            <canvas id="canvas-main-chart" class="w-full block cursor-crosshair" style="height: 240px;"></canvas>
+            <div id="main-chart-tooltip" class="hidden absolute pointer-events-none z-10 rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs shadow-lg max-w-[230px]"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--muted-foreground)] pt-1 border-t border-[var(--card-border)]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 inline-block" style="background: var(--chart-1)"></span><span data-i18n="legendGlucose"></span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block opacity-75" style="background: var(--chart-2)"></span><span data-i18n="legendEnergy"></span></span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block opacity-25" style="background: var(--success)"></span><span data-i18n="targetBand"></span></span>
+          </div>
+        </div>
+
+        <!-- Distribution -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold" data-i18n="distributionTitle"></h3>
+            <span id="tir-count-label" class="text-xs text-[var(--muted-foreground)]">--</span>
+          </div>
+          <div class="w-full h-4 rounded-full overflow-hidden flex border border-[var(--card-border)] bg-[var(--background)]">
+            <div id="tir-bar-low" style="width: 0%; background: #ef4444;" class="h-full transition-all duration-300"></div>
+            <div id="tir-bar-in" style="width: 0%; background: #22c55e;" class="h-full transition-all duration-300"></div>
+            <div id="tir-bar-warn" style="width: 0%; background: #eab308;" class="h-full transition-all duration-300"></div>
+            <div id="tir-bar-high" style="width: 0%; background: #dc2626;" class="h-full transition-all duration-300"></div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div>
+              <div class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><span class="w-2 h-2 rounded-full" style="background: #ef4444"></span><span data-i18n="statusLowShort"></span></div>
+              <div id="tir-val-low" class="font-semibold tabular-nums mt-0.5">0%</div>
+            </div>
+            <div>
+              <div class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><span class="w-2 h-2 rounded-full" style="background: #22c55e"></span><span data-i18n="statusGoodShort"></span></div>
+              <div id="tir-val-in" class="font-semibold tabular-nums mt-0.5">0%</div>
+            </div>
+            <div>
+              <div class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><span class="w-2 h-2 rounded-full" style="background: #eab308"></span><span data-i18n="statusWarnShort"></span></div>
+              <div id="tir-val-warn" class="font-semibold tabular-nums mt-0.5">0%</div>
+            </div>
+            <div>
+              <div class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><span class="w-2 h-2 rounded-full" style="background: #dc2626"></span><span data-i18n="statusHighShort"></span></div>
+              <div id="tir-val-high" class="font-semibold tabular-nums mt-0.5">0%</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-4 gap-2 pt-2 border-t border-[var(--card-border)] text-xs">
+            <div><span class="text-[var(--muted-foreground)] block" data-i18n="statAvg"></span><strong id="stat-avg" class="tabular-nums">--</strong></div>
+            <div><span class="text-[var(--muted-foreground)] block" data-i18n="statMin"></span><strong id="stat-min" class="tabular-nums">--</strong></div>
+            <div><span class="text-[var(--muted-foreground)] block" data-i18n="statMax"></span><strong id="stat-max" class="tabular-nums">--</strong></div>
+            <div><span class="text-[var(--muted-foreground)] block" data-i18n="statGmi"></span><strong id="stat-gmi" class="tabular-nums">--</strong></div>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]" data-i18n="gmiDisclaimer"></p>
+        </div>
+
+        <!-- Mood breakdown -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-semibold" data-i18n="avgByMoodTitle"></h3>
+            <p class="text-xs text-[var(--muted-foreground)]" data-i18n="avgByMoodSub"></p>
+          </div>
+          <div id="chart-mood-breakdown" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Context breakdown -->
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+          <h3 class="text-sm font-semibold" data-i18n="avgByContextTitle"></h3>
+          <div id="chart-context-breakdown" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Report actions -->
+        <div class="grid grid-cols-2 gap-2.5 no-print">
+          <button id="btn-export-csv" type="button" class="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-medium hover:opacity-80 transition" data-i18n="exportCsv"></button>
+          <button id="btn-open-report" type="button" class="px-3 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 transition" data-i18n="doctorReport"></button>
+        </div>
+      </section>
+
+      <!-- TAB: HISTORY -->
+      <section id="view-history" class="hidden space-y-4 fade-in">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold" data-i18n="historyTitle"></h2>
+          <span id="history-total-count" class="text-xs text-[var(--muted-foreground)]">0</span>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button type="button" data-status="all" class="filter-status-btn shrink-0 px-3 py-1.5 rounded-full border border-[var(--border)] text-xs font-medium" data-i18n="filterAll"></button>
+            <button type="button" data-status="low" class="filter-status-btn shrink-0 px-3 py-1.5 rounded-full border border-[var(--border)] text-xs font-medium" data-i18n="statusLowShort"></button>
+            <button type="button" data-status="in" class="filter-status-btn shrink-0 px-3 py-1.5 rounded-full border border-[var(--border)] text-xs font-medium" data-i18n="statusGoodShort"></button>
+            <button type="button" data-status="warn" class="filter-status-btn shrink-0 px-3 py-1.5 rounded-full border border-[var(--border)] text-xs font-medium" data-i18n="statusWarnShort"></button>
+            <button type="button" data-status="high" class="filter-status-btn shrink-0 px-3 py-1.5 rounded-full border border-[var(--border)] text-xs font-medium" data-i18n="statusHighShort"></button>
+            <select id="filter-mood" data-i18n-aria="anyState" class="shrink-0 px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs"></select>
+          </div>
+        </div>
+
+        <div id="history-list" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-[var(--background)]/95 backdrop-blur border-t border-[var(--border)] no-print">
+      <div class="max-w-lg mx-auto grid grid-cols-4 px-2 py-1.5">
+        <button type="button" data-tab="home" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span data-i18n="navHome"></span>
+        </button>
+        <button type="button" data-tab="add" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          <span data-i18n="navAdd"></span>
+        </button>
+        <button type="button" data-tab="charts" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+          <span data-i18n="navCharts"></span>
+        </button>
+        <button type="button" data-tab="history" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+          <span data-i18n="navHistory"></span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal: Settings, Language, Unit & Goals -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 no-print">
+    <div class="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold" data-i18n="settingsTitle"></h2>
+        <button id="btn-close-settings" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+      </div>
+
+      <!-- Language & Unit -->
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label for="settings-lang" class="block text-[var(--muted-foreground)] mb-1" data-i18n="languageLabel"></label>
+          <select id="settings-lang" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]"></select>
+        </div>
+        <div>
+          <label for="settings-unit" class="block text-[var(--muted-foreground)] mb-1" data-i18n="unitLabel"></label>
+          <select id="settings-unit" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+            <option value="mg/dL">mg/dL</option>
+            <option value="mmol/L">mmol/L</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="text-xs text-[var(--muted-foreground)]" data-i18n="goalsDesc"></p>
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div class="col-span-2">
+          <label for="goal-low" class="block text-[var(--muted-foreground)] mb-1" data-i18n="goalLowLabel"></label>
+          <input id="goal-low" type="number" step="any" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+        </div>
+        <div>
+          <label for="goal-high-fasting" class="block text-[var(--muted-foreground)] mb-1" data-i18n="goalGreenFast"></label>
+          <input id="goal-high-fasting" type="number" step="any" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+        </div>
+        <div>
+          <label for="goal-alert-fasting" class="block text-[var(--muted-foreground)] mb-1" data-i18n="goalRedFast"></label>
+          <input id="goal-alert-fasting" type="number" step="any" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+        </div>
+        <div>
+          <label for="goal-high-post" class="block text-[var(--muted-foreground)] mb-1" data-i18n="goalGreenPost"></label>
+          <input id="goal-high-post" type="number" step="any" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+        </div>
+        <div>
+          <label for="goal-alert-post" class="block text-[var(--muted-foreground)] mb-1" data-i18n="goalRedPost"></label>
+          <input id="goal-alert-post" type="number" step="any" class="w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+        </div>
+      </div>
+
+      <button id="btn-save-goals" type="button" class="w-full py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90" data-i18n="saveGoals"></button>
+
+      <div class="pt-3 border-t border-[var(--card-border)] flex flex-wrap gap-2">
+        <button id="btn-restore-demo" type="button" class="flex-1 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:opacity-80" data-i18n="restoreDemo"></button>
+        <button id="btn-clear-all" type="button" class="flex-1 py-2 rounded-xl border border-[var(--border)] text-[var(--error)] bg-[var(--background)] text-xs font-medium hover:opacity-80" data-i18n="clearAll"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Instant colored feedback -->
+  <div id="modal-result" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 no-print" style="background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);">
+    <div id="result-card" class="w-full max-w-sm rounded-3xl border-2 p-6 text-center space-y-4 pop-in bg-[var(--card)] status-surface shadow-2xl">
+      <div id="result-emoticon" class="flex justify-center"></div>
+      <div class="space-y-1">
+        <span id="result-badge" class="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border">--</span>
+        <div class="flex items-baseline justify-center gap-1.5 pt-2">
+          <span id="result-value" class="text-5xl font-extrabold tabular-nums tracking-tight">--</span>
+          <span class="text-sm font-medium text-[var(--muted-foreground)] unit-label">mg/dL</span>
+        </div>
+        <div id="result-context" class="text-xs text-[var(--muted-foreground)]">--</div>
+      </div>
+      <p id="result-message" class="text-xs leading-relaxed px-2 text-[var(--foreground)]">--</p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="btn-result-charts" type="button" class="py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold hover:opacity-85 transition" data-i18n="seeCharts"></button>
+        <button id="btn-result-home" type="button" class="py-2.5 rounded-xl text-xs font-bold hover:opacity-90 transition" data-i18n="okContinue"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Doctor report -->
+  <div id="modal-report" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+    <div class="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between no-print">
+        <h2 class="text-base font-semibold" data-i18n="reportModalTitle"></h2>
+        <button id="btn-close-report" type="button" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+      </div>
+      <div id="report-content" class="space-y-3 text-xs"></div>
+      <div class="flex gap-2 no-print">
+        <button id="btn-print-report" type="button" class="flex-1 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90" data-i18n="printPdf"></button>
+        <button id="btn-copy-report" type="button" class="flex-1 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:opacity-80" data-i18n="copyText"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full border border-[var(--border)] bg-[var(--foreground)] text-[var(--background)] text-xs font-medium shadow-lg whitespace-nowrap no-print"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'glicodia_entries_v1';
+      const GOALS_KEY = 'glicodia_goals_v1';
+      const CHECKIN_KEY = 'glicodia_checkins_v1';
+      const BANNER_KEY = 'glicodia_banner_hidden_v1';
+      const LANG_KEY = 'glicodia_lang_v1';
+      const UNIT_KEY = 'glicodia_unit_v1';
+      const MMOL_FACTOR = 18.0182;
+
+      const LANGUAGES = [
+        { code: 'pt-BR', label: 'Português', flag: '🇧🇷', short: 'PT' },
+        { code: 'en', label: 'English', flag: '🇺🇸', short: 'EN' },
+        { code: 'es', label: 'Español', flag: '🇪🇸', short: 'ES' },
+        { code: 'fr', label: 'Français', flag: '🇫🇷', short: 'FR' },
+        { code: 'de', label: 'Deutsch', flag: '🇩🇪', short: 'DE' },
+        { code: 'it', label: 'Italiano', flag: '🇮🇹', short: 'IT' },
+        { code: 'zh', label: '中文', flag: '🇨🇳', short: 'ZH' },
+        { code: 'ja', label: '日本語', flag: '🇯🇵', short: 'JA' },
+        { code: 'ko', label: '한국어', flag: '🇰🇷', short: 'KO' },
+        { code: 'ar', label: 'العربية', flag: '🇸🇦', short: 'AR', dir: 'rtl' },
+        { code: 'hi', label: 'हिन्दी', flag: '🇮🇳', short: 'HI' },
+        { code: 'ru', label: 'Русский', flag: '🇷🇺', short: 'RU' }
+      ];
+
+      // Full i18n dictionary across 12 major world languages
+      const I18N = {
+        'pt-BR': {
+          appSubtitle: 'Controle glicêmico e bem-estar',
+          demoLoaded: 'Dados de exemplo carregados.',
+          medicalDisclaimer: 'Este app registra leituras do glicosímetro/sensor e não substitui orientação médica.',
+          lastReading: 'Última medição',
+          addBtn: '+ Registrar',
+          noReadings: 'Sem registros',
+          addFirstReading: 'Adicione sua primeira leitura',
+          howAreYouToday: 'Como você está hoje?',
+          howAreYouSub: 'Registre sua disposição do dia para cruzar com a glicemia',
+          saved: 'Salvo',
+          energyLevel: 'Nível de energia',
+          saveCheckin: 'Salvar estado de hoje',
+          avg7d: 'Média 7d',
+          inRange: 'Na meta',
+          days7: '7 dias',
+          energy: 'Energia',
+          avgOutOf5: 'média / 5',
+          trendTitle: 'Glicemia × Energia (7 dias)',
+          trendSub: 'Toque em "Gráficos" para análise detalhada',
+          seeAll: 'Ver tudo →',
+          legendGlucose: 'Glicemia',
+          legendEnergy: 'Energia (1–5)',
+          targetBand: 'Faixa boa',
+          smartSummary: 'Resumo inteligente',
+          newReading: 'Nova medição glicêmica',
+          enterValue: 'Informe o valor',
+          legendGreen: 'Verde: Boa',
+          legendYellow: 'Amarelo: Mais ou menos',
+          legendRed: 'Vermelho: Alta ou Baixa',
+          measurementMoment: 'Momento da medição',
+          date: 'Data',
+          time: 'Hora',
+          howFeelingNow: 'Como você está hoje / agora?',
+          howFeelingSub: 'Escolha um ou mais estados para acompanhar nos gráficos',
+          notesOptional: 'Observações (opcional)',
+          notePlaceholder: 'Ex.: refeição, caminhada, medicação...',
+          saveRecord: 'Salvar registro',
+          analysisTitle: 'Análise e Gráficos',
+          allPeriod: 'Tudo',
+          mainChartTitle: 'Glicemia e Energia ao longo do tempo',
+          mainChartSub: 'Toque ou passe o mouse nos pontos para ver detalhes',
+          distributionTitle: 'Distribuição das medições',
+          readingsCount: '{n} medições',
+          readingCountOne: '1 medição',
+          statAvg: 'Média',
+          statMin: 'Mínima',
+          statMax: 'Máxima',
+          statGmi: 'GMI est.*',
+          gmiDisclaimer: '*Estimativa indicativa baseada apenas na média registrada; não substitui exame HbA1c.',
+          avgByMoodTitle: 'Glicemia média por estado do dia',
+          avgByMoodSub: 'Compare seus níveis quando se sentiu disposto(a), cansado(a), estressado(a) etc.',
+          avgByContextTitle: 'Média por momento da medição',
+          noDataPeriod: 'Nenhum dado nesse período.',
+          exportCsv: 'Baixar planilha (CSV)',
+          doctorReport: 'Resumo para médico',
+          historyTitle: 'Histórico de registros',
+          recordsCount: '{n} registros',
+          recordCountOne: '1 registro',
+          filterAll: 'Todos',
+          anyState: 'Qualquer estado',
+          noHistoryMatch: 'Nenhum registro encontrado com esses filtros.',
+          deleteBtn: 'Excluir',
+          navHome: 'Início',
+          navAdd: 'Registrar',
+          navCharts: 'Gráficos',
+          navHistory: 'Histórico',
+          settingsTitle: 'Configurações e Metas',
+          languageLabel: 'Idioma',
+          unitLabel: 'Unidade',
+          goalsDesc: 'Ajuste as faixas conforme orientação médica. Entre o verde e o vermelho fica a faixa amarela (mais ou menos).',
+          goalLowLabel: 'Vermelho · Baixa abaixo de',
+          goalGreenFast: 'Verde · Jejum/pré até',
+          goalRedFast: 'Vermelho · Alta jejum/pré',
+          goalGreenPost: 'Verde · 2h pós até',
+          goalRedPost: 'Vermelho · Alta 2h pós',
+          saveGoals: 'Salvar configurações',
+          restoreDemo: 'Restaurar exemplos',
+          clearAll: 'Limpar tudo',
+          seeCharts: 'Ver gráficos',
+          okContinue: 'OK, continuar',
+          reportModalTitle: 'Resumo para Consulta',
+          printPdf: 'Imprimir / Salvar PDF',
+          copyText: 'Copiar texto',
+          today: 'Hoje',
+          yesterday: 'Ontem',
+          statusLowLabel: 'Baixa (Perigo)',
+          statusLowShort: 'Baixa',
+          statusLowTitle: 'Glicemia baixa! Atenção redobrada',
+          statusLowDesc: 'Hipoglicemia também é perigosa. Siga o protocolo do seu médico (ex.: 15g de carboidrato rápido se consciente e reteste em 15 min) e busque ajuda se houver sintomas fortes.',
+          statusGoodLabel: 'Boa · Na meta',
+          statusGoodShort: 'Boa',
+          statusGoodTitle: 'Boa! Glicemia dentro da meta',
+          statusGoodDesc: 'Ótimo resultado para esse momento do dia. Continue anotando como você se sente e mantenha sua rotina!',
+          statusWarnLabel: 'Mais ou menos',
+          statusWarnShort: 'Atenção',
+          statusWarnTitle: 'Mais ou menos · Um pouco acima',
+          statusWarnDesc: 'Fique atento(a) ao longo do dia. Beber água, revisar a última refeição e acompanhar na próxima medição ajudam.',
+          statusHighLabel: 'Alta (Perigo)',
+          statusHighShort: 'Alta',
+          statusHighTitle: 'Glicemia alta! Fique em alerta',
+          statusHighDesc: 'Valor bem acima da meta. Hidrate-se, siga as orientações do seu médico para correção e procure atendimento se sentir mal-estar.',
+          ctx_jejum: 'Jejum',
+          ctx_antes: 'Antes da refeição',
+          ctx_pos: '2h após refeição',
+          ctx_dormir: 'Antes de dormir',
+          ctx_outro: 'Outro',
+          mood_disposto: 'Disposto(a)',
+          mood_bem: 'Bem',
+          mood_cansado: 'Cansado(a)',
+          mood_estressado: 'Estressado(a)',
+          mood_tonto: 'Tonto(a)',
+          mood_fome: 'Muita fome',
+          mood_sede: 'Muita sede',
+          energy_1: 'Muito cansado(a)',
+          energy_2: 'Cansado(a)',
+          energy_3: 'Normal',
+          energy_4: 'Bem disposto(a)',
+          energy_5: 'Muita energia',
+          insightNeedMore: 'Adicione pelo menos 3 registros com seu estado do dia para ver comparações entre glicemia e disposição.',
+          insightCompare: 'Nos últimos 14 dias, sua média quando estava disposto(a) foi {aD}, contra {aC} nos momentos de cansaço ({diff}).',
+          insightTir: 'Nos últimos 14 dias, {tir}% das suas {n} medições ficaram na faixa boa.',
+          toastSavedCheckin: 'Estado do dia salvo!',
+          toastRemoved: 'Registro removido',
+          toastGoalsSaved: 'Configurações salvas!',
+          toastDemoRestored: 'Dados de exemplo restaurados',
+          toastCleared: 'Todos os registros foram apagados',
+          toastNoExport: 'Sem dados para exportar',
+          toastCsvDone: 'Planilha CSV baixada!',
+          toastCopied: 'Resumo copiado!',
+          toastCopyFail: 'Não foi possível copiar',
+          toastInvalidRange: 'Informe um valor válido de glicemia',
+          reportHeader: 'GlicoDia — Relatório ({period})',
+          reportGenerated: 'Gerado em {date}',
+          reportAvgMood: 'Média por estado do dia',
+          reportMinMax: 'Mínima / Máxima',
+          reportLowWarnHigh: 'Baixa / Atenção / Alta',
+          periodDays: 'Últimos {d} dias',
+          periodAll: 'Todo o período',
+          csvHeader: 'Data,Hora,Glicemia ({unit}),Status,Momento,Estado/Humor,Energia (1-5),Observacoes'
+        },
+        en: {
+          appSubtitle: 'Blood glucose & wellness tracker',
+          demoLoaded: 'Sample data loaded.',
+          medicalDisclaimer: 'This app logs glucometer/CGM readings and does not replace medical advice.',
+          lastReading: 'Latest reading',
+          addBtn: '+ Log',
+          noReadings: 'No readings',
+          addFirstReading: 'Add your first reading',
+          howAreYouToday: 'How are you today?',
+          howAreYouSub: 'Log your daily mood/energy to compare with glucose',
+          saved: 'Saved',
+          energyLevel: 'Energy level',
+          saveCheckin: 'Save today’s status',
+          avg7d: '7d Avg',
+          inRange: 'In range',
+          days7: '7 days',
+          energy: 'Energy',
+          avgOutOf5: 'avg / 5',
+          trendTitle: 'Glucose × Energy (7 days)',
+          trendSub: 'Open "Charts" for full analysis',
+          seeAll: 'View all →',
+          legendGlucose: 'Glucose',
+          legendEnergy: 'Energy (1–5)',
+          targetBand: 'Good zone',
+          smartSummary: 'Smart insight',
+          newReading: 'New blood glucose reading',
+          enterValue: 'Enter value',
+          legendGreen: 'Green: Good',
+          legendYellow: 'Yellow: So-so',
+          legendRed: 'Red: High or Low',
+          measurementMoment: 'When was it taken?',
+          date: 'Date',
+          time: 'Time',
+          howFeelingNow: 'How are you feeling now?',
+          howFeelingSub: 'Pick one or more states to include in your charts',
+          notesOptional: 'Notes (optional)',
+          notePlaceholder: 'E.g., meal, walk, medication...',
+          saveRecord: 'Save reading',
+          analysisTitle: 'Analysis & Charts',
+          allPeriod: 'All',
+          mainChartTitle: 'Glucose & Energy over time',
+          mainChartSub: 'Tap or hover points to inspect details',
+          distributionTitle: 'Reading distribution',
+          readingsCount: '{n} readings',
+          readingCountOne: '1 reading',
+          statAvg: 'Avg',
+          statMin: 'Min',
+          statMax: 'Max',
+          statGmi: 'Est. GMI*',
+          gmiDisclaimer: '*Indicative estimate based only on logged mean; does not replace an HbA1c lab test.',
+          avgByMoodTitle: 'Average glucose by mood/state',
+          avgByMoodSub: 'Compare readings when feeling energetic, tired, stressed, etc.',
+          avgByContextTitle: 'Average by time of day',
+          noDataPeriod: 'No data in this period.',
+          exportCsv: 'Download CSV',
+          doctorReport: 'Doctor summary',
+          historyTitle: 'History',
+          recordsCount: '{n} entries',
+          recordCountOne: '1 entry',
+          filterAll: 'All',
+          anyState: 'Any state',
+          noHistoryMatch: 'No entries match these filters.',
+          deleteBtn: 'Delete',
+          navHome: 'Home',
+          navAdd: 'Log',
+          navCharts: 'Charts',
+          navHistory: 'History',
+          settingsTitle: 'Settings & Goals',
+          languageLabel: 'Language',
+          unitLabel: 'Unit',
+          goalsDesc: 'Adjust ranges per your doctor. Between green and red is the yellow (so-so) zone.',
+          goalLowLabel: 'Red · Low below',
+          goalGreenFast: 'Green · Fasting/pre up to',
+          goalRedFast: 'Red · High fasting/pre',
+          goalGreenPost: 'Green · 2h post up to',
+          goalRedPost: 'Red · High 2h post',
+          saveGoals: 'Save settings',
+          restoreDemo: 'Restore samples',
+          clearAll: 'Clear all',
+          seeCharts: 'See charts',
+          okContinue: 'OK, continue',
+          reportModalTitle: 'Visit Summary',
+          printPdf: 'Print / Save PDF',
+          copyText: 'Copy text',
+          today: 'Today',
+          yesterday: 'Yesterday',
+          statusLowLabel: 'Low (Danger)',
+          statusLowShort: 'Low',
+          statusLowTitle: 'Low glucose! Stay alert',
+          statusLowDesc: 'Hypoglycemia is dangerous too. Follow your doctor’s protocol (e.g., 15g fast carbs if conscious, retest in 15 min) and seek help if severe.',
+          statusGoodLabel: 'Good · In range',
+          statusGoodShort: 'Good',
+          statusGoodTitle: 'Good! Within your target range',
+          statusGoodDesc: 'Great reading for this moment. Keep tracking how you feel and stick to your routine!',
+          statusWarnLabel: 'So-so · Caution',
+          statusWarnShort: 'Caution',
+          statusWarnTitle: 'So-so · Slightly above target',
+          statusWarnDesc: 'Keep an eye on it today. Drinking water, reviewing your last meal, and rechecking later can help.',
+          statusHighLabel: 'High (Danger)',
+          statusHighShort: 'High',
+          statusHighTitle: 'High glucose! Be careful',
+          statusHighDesc: 'Well above target. Hydrate, follow your care plan, and seek medical attention if you feel unwell.',
+          ctx_jejum: 'Fasting',
+          ctx_antes: 'Before meal',
+          ctx_pos: '2h after meal',
+          ctx_dormir: 'Bedtime',
+          ctx_outro: 'Other',
+          mood_disposto: 'Energetic',
+          mood_bem: 'Good',
+          mood_cansado: 'Tired',
+          mood_estressado: 'Stressed',
+          mood_tonto: 'Dizzy',
+          mood_fome: 'Very hungry',
+          mood_sede: 'Very thirsty',
+          energy_1: 'Exhausted',
+          energy_2: 'Tired',
+          energy_3: 'Normal',
+          energy_4: 'Energetic',
+          energy_5: 'High energy',
+          insightNeedMore: 'Log at least 3 readings with your daily state to compare glucose and energy.',
+          insightCompare: 'Over the last 14 days, your average when energetic was {aD}, vs. {aC} when tired ({diff}).',
+          insightTir: 'Over the last 14 days, {tir}% of your {n} readings were in the good zone.',
+          toastSavedCheckin: 'Today’s status saved!',
+          toastRemoved: 'Entry deleted',
+          toastGoalsSaved: 'Settings saved!',
+          toastDemoRestored: 'Sample data restored',
+          toastCleared: 'All entries cleared',
+          toastNoExport: 'No data to export',
+          toastCsvDone: 'CSV downloaded!',
+          toastCopied: 'Summary copied!',
+          toastCopyFail: 'Could not copy',
+          toastInvalidRange: 'Enter a valid glucose value',
+          reportHeader: 'GlicoDia — Summary ({period})',
+          reportGenerated: 'Generated on {date}',
+          reportAvgMood: 'Average by daily state',
+          reportMinMax: 'Min / Max',
+          reportLowWarnHigh: 'Low / Caution / High',
+          periodDays: 'Last {d} days',
+          periodAll: 'All time',
+          csvHeader: 'Date,Time,Glucose ({unit}),Status,Context,Mood/State,Energy (1-5),Notes'
+        },
+        es: {
+          appSubtitle: 'Control de glucosa y bienestar',
+          demoLoaded: 'Datos de ejemplo cargados.',
+          medicalDisclaimer: 'Esta app registra lecturas del glucómetro/sensor y no sustituye orientación médica.',
+          lastReading: 'Última medición',
+          addBtn: '+ Registrar',
+          noReadings: 'Sin registros',
+          addFirstReading: 'Añade tu primera lectura',
+          howAreYouToday: '¿Cómo estás hoy?',
+          howAreYouSub: 'Registra tu ánimo diario para cruzarlo con tu glucosa',
+          saved: 'Guardado',
+          energyLevel: 'Nivel de energía',
+          saveCheckin: 'Guardar estado de hoy',
+          avg7d: 'Media 7d',
+          inRange: 'En meta',
+          days7: '7 días',
+          energy: 'Energía',
+          avgOutOf5: 'media / 5',
+          trendTitle: 'Glucosa × Energía (7 días)',
+          trendSub: 'Toca "Gráficos" para análisis detallado',
+          seeAll: 'Ver todo →',
+          legendGlucose: 'Glucosa',
+          legendEnergy: 'Energía (1–5)',
+          targetBand: 'Zona buena',
+          smartSummary: 'Resumen inteligente',
+          newReading: 'Nueva medición de glucosa',
+          enterValue: 'Ingresa el valor',
+          legendGreen: 'Verde: Buena',
+          legendYellow: 'Amarillo: Regular',
+          legendRed: 'Rojo: Alta o Baja',
+          measurementMoment: 'Momento de la medición',
+          date: 'Fecha',
+          time: 'Hora',
+          howFeelingNow: '¿Cómo te sientes ahora?',
+          howFeelingSub: 'Elige uno o más estados para verlos en los gráficos',
+          notesOptional: 'Notas (opcional)',
+          notePlaceholder: 'Ej.: comida, caminata, medicación...',
+          saveRecord: 'Guardar registro',
+          analysisTitle: 'Análisis y Gráficos',
+          allPeriod: 'Todo',
+          mainChartTitle: 'Glucosa y Energía en el tiempo',
+          mainChartSub: 'Toca o pasa el cursor sobre los puntos',
+          distributionTitle: 'Distribución de mediciones',
+          readingsCount: '{n} mediciones',
+          readingCountOne: '1 medición',
+          statAvg: 'Media',
+          statMin: 'Mín.',
+          statMax: 'Máx.',
+          statGmi: 'GMI est.*',
+          gmiDisclaimer: '*Estimación orientativa basada solo en la media registrada; no reemplaza la HbA1c.',
+          avgByMoodTitle: 'Glucosa media por estado',
+          avgByMoodSub: 'Compara tus niveles al sentirte con energía, cansado o estresado.',
+          avgByContextTitle: 'Media por momento del día',
+          noDataPeriod: 'Sin datos en este período.',
+          exportCsv: 'Descargar CSV',
+          doctorReport: 'Resumen médico',
+          historyTitle: 'Historial',
+          recordsCount: '{n} registros',
+          recordCountOne: '1 registro',
+          filterAll: 'Todos',
+          anyState: 'Cualquier estado',
+          noHistoryMatch: 'No hay registros con estos filtros.',
+          deleteBtn: 'Eliminar',
+          navHome: 'Inicio',
+          navAdd: 'Registrar',
+          navCharts: 'Gráficos',
+          navHistory: 'Historial',
+          settingsTitle: 'Ajustes y Metas',
+          languageLabel: 'Idioma',
+          unitLabel: 'Unidad',
+          goalsDesc: 'Ajusta los rangos según tu médico. Entre verde y rojo está la zona amarilla (regular).',
+          goalLowLabel: 'Rojo · Baja menor que',
+          goalGreenFast: 'Verde · Ayunas/pre hasta',
+          goalRedFast: 'Rojo · Alta ayunas/pre',
+          goalGreenPost: 'Verde · 2h post hasta',
+          goalRedPost: 'Rojo · Alta 2h post',
+          saveGoals: 'Guardar ajustes',
+          restoreDemo: 'Restaurar ejemplos',
+          clearAll: 'Borrar todo',
+          seeCharts: 'Ver gráficos',
+          okContinue: 'OK, continuar',
+          reportModalTitle: 'Resumen para Consulta',
+          printPdf: 'Imprimir / PDF',
+          copyText: 'Copiar texto',
+          today: 'Hoy',
+          yesterday: 'Ayer',
+          statusLowLabel: 'Baja (Peligro)',
+          statusLowShort: 'Baja',
+          statusLowTitle: '¡Glucosa baja! Atención',
+          statusLowDesc: 'La hipoglucemia también es peligrosa. Sigue el protocolo de tu médico y busca ayuda si hay síntomas fuertes.',
+          statusGoodLabel: 'Buena · En meta',
+          statusGoodShort: 'Buena',
+          statusGoodTitle: '¡Buena! Dentro de tu meta',
+          statusGoodDesc: 'Excelente resultado. ¡Sigue registrando cómo te sientes!',
+          statusWarnLabel: 'Regular · Atención',
+          statusWarnShort: 'Atención',
+          statusWarnTitle: 'Regular · Un poco alta',
+          statusWarnDesc: 'Mantente atento hoy. Hidrátate y revisa tu próxima medición.',
+          statusHighLabel: 'Alta (Peligro)',
+          statusHighShort: 'Alta',
+          statusHighTitle: '¡Glucosa alta! Alerta',
+          statusHighDesc: 'Muy por encima de la meta. Hidrátate y sigue las indicaciones de tu médico.',
+          ctx_jejum: 'Ayunas',
+          ctx_antes: 'Antes de comer',
+          ctx_pos: '2h después',
+          ctx_dormir: 'Antes de dormir',
+          ctx_outro: 'Otro',
+          mood_disposto: 'Con energía',
+          mood_bem: 'Bien',
+          mood_cansado: 'Cansado/a',
+          mood_estressado: 'Estresado/a',
+          mood_tonto: 'Mareado/a',
+          mood_fome: 'Mucha hambre',
+          mood_sede: 'Mucha sed',
+          energy_1: 'Agotado/a',
+          energy_2: 'Cansado/a',
+          energy_3: 'Normal',
+          energy_4: 'Con energía',
+          energy_5: 'Mucha energía',
+          insightNeedMore: 'Añade al menos 3 registros con tu estado para ver comparaciones.',
+          insightCompare: 'En 14 días, tu media con energía fue {aD} frente a {aC} al estar cansado/a ({diff}).',
+          insightTir: 'En 14 días, el {tir}% de tus {n} mediciones estuvieron en zona buena.',
+          toastSavedCheckin: '¡Estado de hoy guardado!',
+          toastRemoved: 'Registro eliminado',
+          toastGoalsSaved: '¡Ajustes guardados!',
+          toastDemoRestored: 'Ejemplos restaurados',
+          toastCleared: 'Todos los registros borrados',
+          toastNoExport: 'Sin datos para exportar',
+          toastCsvDone: '¡CSV descargado!',
+          toastCopied: '¡Resumen copiado!',
+          toastCopyFail: 'No se pudo copiar',
+          toastInvalidRange: 'Ingresa un valor válido',
+          reportHeader: 'GlicoDia — Resumen ({period})',
+          reportGenerated: 'Generado el {date}',
+          reportAvgMood: 'Media por estado',
+          reportMinMax: 'Mín. / Máx.',
+          reportLowWarnHigh: 'Baja / Atención / Alta',
+          periodDays: 'Últimos {d} días',
+          periodAll: 'Todo',
+          csvHeader: 'Fecha,Hora,Glucosa ({unit}),Estado,Momento,Ánimo,Energía (1-5),Notas'
+        },
+        fr: {
+          appSubtitle: 'Suivi glycémie et bien-être',
+          demoLoaded: 'Exemples chargés.',
+          medicalDisclaimer: 'Cette app enregistre vos mesures et ne remplace pas un avis médical.',
+          lastReading: 'Dernière mesure',
+          addBtn: '+ Ajouter',
+          noReadings: 'Aucune mesure',
+          addFirstReading: 'Ajoutez votre première mesure',
+          howAreYouToday: 'Comment allez-vous aujourd’hui ?',
+          howAreYouSub: 'Notez votre forme pour la croiser avec la glycémie',
+          saved: 'Enregistré',
+          energyLevel: 'Niveau d’énergie',
+          saveCheckin: 'Enregistrer l’état du jour',
+          avg7d: 'Moy. 7j',
+          inRange: 'Dans la cible',
+          days7: '7 jours',
+          energy: 'Énergie',
+          avgOutOf5: 'moy. / 5',
+          trendTitle: 'Glycémie × Énergie (7 jours)',
+          trendSub: 'Ouvrez "Graphiques" pour le détail',
+          seeAll: 'Tout voir →',
+          legendGlucose: 'Glycémie',
+          legendEnergy: 'Énergie (1–5)',
+          targetBand: 'Zone bonne',
+          smartSummary: 'Résumé intelligent',
+          newReading: 'Nouvelle glycémie',
+          enterValue: 'Saisir la valeur',
+          legendGreen: 'Vert : Bonne',
+          legendYellow: 'Jaune : Moyenne',
+          legendRed: 'Rouge : Haute ou Basse',
+          measurementMoment: 'Moment de la mesure',
+          date: 'Date',
+          time: 'Heure',
+          howFeelingNow: 'Comment vous sentez-vous ?',
+          howFeelingSub: 'Choisissez un ou plusieurs états',
+          notesOptional: 'Notes (optionnel)',
+          notePlaceholder: 'Ex. : repas, marche, traitement...',
+          saveRecord: 'Enregistrer',
+          analysisTitle: 'Analyses & Graphiques',
+          allPeriod: 'Tout',
+          mainChartTitle: 'Glycémie et Énergie dans le temps',
+          mainChartSub: 'Touchez les points pour les détails',
+          distributionTitle: 'Répartition des mesures',
+          readingsCount: '{n} mesures',
+          readingCountOne: '1 mesure',
+          statAvg: 'Moy.',
+          statMin: 'Min.',
+          statMax: 'Max.',
+          statGmi: 'GMI est.*',
+          gmiDisclaimer: '*Estimation indicative ; ne remplace pas la HbA1c.',
+          avgByMoodTitle: 'Glycémie moyenne par état',
+          avgByMoodSub: 'Comparez selon votre énergie, fatigue ou stress.',
+          avgByContextTitle: 'Moyenne par moment',
+          noDataPeriod: 'Aucune donnée sur cette période.',
+          exportCsv: 'Télécharger CSV',
+          doctorReport: 'Résumé médecin',
+          historyTitle: 'Historique',
+          recordsCount: '{n} entrées',
+          recordCountOne: '1 entrée',
+          filterAll: 'Tous',
+          anyState: 'Tout état',
+          noHistoryMatch: 'Aucune entrée pour ces filtres.',
+          deleteBtn: 'Supprimer',
+          navHome: 'Accueil',
+          navAdd: 'Ajouter',
+          navCharts: 'Graphiques',
+          navHistory: 'Historique',
+          settingsTitle: 'Réglages & Objectifs',
+          languageLabel: 'Langue',
+          unitLabel: 'Unité',
+          goalsDesc: 'Adaptez selon votre médecin. Entre vert et rouge : zone jaune.',
+          goalLowLabel: 'Rouge · Basse sous',
+          goalGreenFast: 'Vert · À jeun jusqu’à',
+          goalRedFast: 'Rouge · Haute à jeun',
+          goalGreenPost: 'Vert · 2h après jusqu’à',
+          goalRedPost: 'Rouge · Haute 2h après',
+          saveGoals: 'Enregistrer',
+          restoreDemo: 'Restaurer exemples',
+          clearAll: 'Tout effacer',
+          seeCharts: 'Voir graphiques',
+          okContinue: 'OK, continuer',
+          reportModalTitle: 'Résumé Consultation',
+          printPdf: 'Imprimer / PDF',
+          copyText: 'Copier',
+          today: 'Aujourd’hui',
+          yesterday: 'Hier',
+          statusLowLabel: 'Basse (Danger)',
+          statusLowShort: 'Basse',
+          statusLowTitle: 'Glycémie basse ! Prudence',
+          statusLowDesc: 'L’hypoglycémie est dangereuse. Suivez votre protocole médical et demandez de l’aide si besoin.',
+          statusGoodLabel: 'Bonne · Cible',
+          statusGoodShort: 'Bonne',
+          statusGoodTitle: 'Bonne ! Dans la cible',
+          statusGoodDesc: 'Très bon résultat pour ce moment. Continuez le suivi !',
+          statusWarnLabel: 'Moyenne · Attention',
+          statusWarnShort: 'Attention',
+          statusWarnTitle: 'Moyenne · Un peu élevée',
+          statusWarnDesc: 'Restez attentif aujourd’hui. Hydratez-vous et surveillez la prochaine mesure.',
+          statusHighLabel: 'Haute (Danger)',
+          statusHighShort: 'Haute',
+          statusHighTitle: 'Glycémie haute ! Alerte',
+          statusHighDesc: 'Bien au-dessus de la cible. Hydratez-vous et suivez les consignes médicales.',
+          ctx_jejum: 'À jeun',
+          ctx_antes: 'Avant repas',
+          ctx_pos: '2h après repas',
+          ctx_dormir: 'Coucher',
+          ctx_outro: 'Autre',
+          mood_disposto: 'En forme',
+          mood_bem: 'Bien',
+          mood_cansado: 'Fatigué(e)',
+          mood_estressado: 'Stressé(e)',
+          mood_tonto: 'Étourdi(e)',
+          mood_fome: 'Très faim',
+          mood_sede: 'Très soif',
+          energy_1: 'Épuisé(e)',
+          energy_2: 'Fatigué(e)',
+          energy_3: 'Normal',
+          energy_4: 'En forme',
+          energy_5: 'Plein d’énergie',
+          insightNeedMore: 'Ajoutez au moins 3 mesures avec votre état pour voir les tendances.',
+          insightCompare: 'Sur 14j, moyenne en forme : {aD}, contre {aC} fatigué(e) ({diff}).',
+          insightTir: 'Sur 14j, {tir}% de vos {n} mesures étaient dans la zone bonne.',
+          toastSavedCheckin: 'État du jour enregistré !',
+          toastRemoved: 'Entrée supprimée',
+          toastGoalsSaved: 'Réglages enregistrés !',
+          toastDemoRestored: 'Exemples restaurés',
+          toastCleared: 'Toutes les entrées effacées',
+          toastNoExport: 'Aucune donnée à exporter',
+          toastCsvDone: 'CSV téléchargé !',
+          toastCopied: 'Résumé copié !',
+          toastCopyFail: 'Échec de la copie',
+          toastInvalidRange: 'Entrez une valeur valide',
+          reportHeader: 'GlicoDia — Résumé ({period})',
+          reportGenerated: 'Généré le {date}',
+          reportAvgMood: 'Moyenne par état',
+          reportMinMax: 'Min / Max',
+          reportLowWarnHigh: 'Basse / Attention / Haute',
+          periodDays: '{d} derniers jours',
+          periodAll: 'Tout',
+          csvHeader: 'Date,Heure,Glycémie ({unit}),Statut,Moment,État,Énergie (1-5),Notes'
+        },
+        de: {
+          appSubtitle: 'Blutzucker & Wohlbefinden',
+          demoLoaded: 'Beispieldaten geladen.',
+          medicalDisclaimer: 'Diese App protokolliert Messwerte und ersetzt keine ärztliche Beratung.',
+          lastReading: 'Letzte Messung',
+          addBtn: '+ Neu',
+          noReadings: 'Keine Werte',
+          addFirstReading: 'Ersten Wert hinzufügen',
+          howAreYouToday: 'Wie fühlst du dich heute?',
+          howAreYouSub: 'Erfasse deine Tagesform für den Blutzucker-Vergleich',
+          saved: 'Gespeichert',
+          energyLevel: 'Energielevel',
+          saveCheckin: 'Tagesform speichern',
+          avg7d: 'Ø 7T',
+          inRange: 'Im Ziel',
+          days7: '7 Tage',
+          energy: 'Energie',
+          avgOutOf5: 'Ø / 5',
+          trendTitle: 'Blutzucker × Energie (7 Tage)',
+          trendSub: 'Tippe auf "Diagramme" für Details',
+          seeAll: 'Alle →',
+          legendGlucose: 'Blutzucker',
+          legendEnergy: 'Energie (1–5)',
+          targetBand: 'Guter Bereich',
+          smartSummary: 'Kurzauswertung',
+          newReading: 'Neuer Blutzuckerwert',
+          enterValue: 'Wert eingeben',
+          legendGreen: 'Grün: Gut',
+          legendYellow: 'Gelb: Mittel',
+          legendRed: 'Rot: Hoch / Niedrig',
+          measurementMoment: 'Zeitpunkt',
+          date: 'Datum',
+          time: 'Uhrzeit',
+          howFeelingNow: 'Wie fühlst du dich gerade?',
+          howFeelingSub: 'Wähle einen oder mehrere Zustände',
+          notesOptional: 'Notizen (optional)',
+          notePlaceholder: 'Z. B. Mahlzeit, Spaziergang...',
+          saveRecord: 'Speichern',
+          analysisTitle: 'Analyse & Diagramme',
+          allPeriod: 'Alle',
+          mainChartTitle: 'Blutzucker & Energie im Verlauf',
+          mainChartSub: 'Punkte antippen für Details',
+          distributionTitle: 'Verteilung der Werte',
+          readingsCount: '{n} Messungen',
+          readingCountOne: '1 Messung',
+          statAvg: 'Ø',
+          statMin: 'Min',
+          statMax: 'Max',
+          statGmi: 'GMI*',
+          gmiDisclaimer: '*Nur Schätzwert aus dem Mittelwert; ersetzt keinen HbA1c-Labortest.',
+          avgByMoodTitle: 'Ø Blutzucker nach Befinden',
+          avgByMoodSub: 'Vergleiche fitte, müde oder gestresste Tage.',
+          avgByContextTitle: 'Ø nach Tageszeit',
+          noDataPeriod: 'Keine Daten in diesem Zeitraum.',
+          exportCsv: 'CSV laden',
+          doctorReport: 'Arztbericht',
+          historyTitle: 'Verlauf',
+          recordsCount: '{n} Einträge',
+          recordCountOne: '1 Eintrag',
+          filterAll: 'Alle',
+          anyState: 'Jedes Befinden',
+          noHistoryMatch: 'Keine Einträge für diese Filter.',
+          deleteBtn: 'Löschen',
+          navHome: 'Start',
+          navAdd: 'Neu',
+          navCharts: 'Diagramme',
+          navHistory: 'Verlauf',
+          settingsTitle: 'Einstellungen & Ziele',
+          languageLabel: 'Sprache',
+          unitLabel: 'Einheit',
+          goalsDesc: 'Bereiche ärztlich anpassen. Dazwischen liegt der gelbe Bereich.',
+          goalLowLabel: 'Rot · Niedrig unter',
+          goalGreenFast: 'Grün · Nüchtern bis',
+          goalRedFast: 'Rot · Hoch nüchtern',
+          goalGreenPost: 'Grün · 2h nach Essen bis',
+          goalRedPost: 'Rot · Hoch 2h danach',
+          saveGoals: 'Speichern',
+          restoreDemo: 'Beispiele laden',
+          clearAll: 'Alles löschen',
+          seeCharts: 'Diagramme',
+          okContinue: 'OK, weiter',
+          reportModalTitle: 'Arzt-Zusammenfassung',
+          printPdf: 'Drucken / PDF',
+          copyText: 'Kopieren',
+          today: 'Heute',
+          yesterday: 'Gestern',
+          statusLowLabel: 'Niedrig (Gefahr)',
+          statusLowShort: 'Niedrig',
+          statusLowTitle: 'Unterzucker! Vorsicht',
+          statusLowDesc: 'Hypoglykämie ist gefährlich. Folge deinem Notfallplan und suche bei starken Symptomen Hilfe.',
+          statusGoodLabel: 'Gut · Im Ziel',
+          statusGoodShort: 'Gut',
+          statusGoodTitle: 'Gut! Im Zielbereich',
+          statusGoodDesc: 'Sehr guter Wert für diesen Zeitpunkt!',
+          statusWarnLabel: 'Mittel · Achtung',
+          statusWarnShort: 'Achtung',
+          statusWarnTitle: 'Mittel · Leicht erhöht',
+          statusWarnDesc: 'Heute beobachten, Wasser trinken und nächste Messung prüfen.',
+          statusHighLabel: 'Hoch (Gefahr)',
+          statusHighShort: 'Hoch',
+          statusHighTitle: 'Zu hoch! Warnung',
+          statusHighDesc: 'Deutlich über dem Ziel. Trinken und ärztliche Hinweise beachten.',
+          ctx_jejum: 'Nüchtern',
+          ctx_antes: 'Vor dem Essen',
+          ctx_pos: '2h nach Essen',
+          ctx_dormir: 'Vor dem Schlafen',
+          ctx_outro: 'Sonstiges',
+          mood_disposto: 'Fit',
+          mood_bem: 'Gut',
+          mood_cansado: 'Müde',
+          mood_estressado: 'Gestresst',
+          mood_tonto: 'Schwindelig',
+          mood_fome: 'Starker Hunger',
+          mood_sede: 'Starker Durst',
+          energy_1: 'Erschöpft',
+          energy_2: 'Müde',
+          energy_3: 'Normal',
+          energy_4: 'Fit',
+          energy_5: 'Voller Energie',
+          insightNeedMore: 'Erfasse mind. 3 Werte mit Befinden für Vergleiche.',
+          insightCompare: '14T Ø fit: {aD} vs. müde: {aC} ({diff}).',
+          insightTir: 'In 14 Tagen waren {tir}% von {n} Werten gut.',
+          toastSavedCheckin: 'Tagesform gespeichert!',
+          toastRemoved: 'Eintrag gelöscht',
+          toastGoalsSaved: 'Gespeichert!',
+          toastDemoRestored: 'Beispiele geladen',
+          toastCleared: 'Alle Einträge gelöscht',
+          toastNoExport: 'Keine Daten',
+          toastCsvDone: 'CSV heruntergeladen!',
+          toastCopied: 'Kopiert!',
+          toastCopyFail: 'Fehler beim Kopieren',
+          toastInvalidRange: 'Gültigen Wert eingeben',
+          reportHeader: 'GlicoDia — Bericht ({period})',
+          reportGenerated: 'Erstellt am {date}',
+          reportAvgMood: 'Ø nach Befinden',
+          reportMinMax: 'Min / Max',
+          reportLowWarnHigh: 'Niedrig / Achtung / Hoch',
+          periodDays: 'Letzte {d} Tage',
+          periodAll: 'Alle',
+          csvHeader: 'Datum,Uhrzeit,Blutzucker ({unit}),Status,Zeitpunkt,Befinden,Energie (1-5),Notizen'
+        },
+        it: {
+          appSubtitle: 'Glicemia e benessere',
+          demoLoaded: 'Dati di esempio caricati.',
+          medicalDisclaimer: 'Questa app registra le letture e non sostituisce il parere medico.',
+          lastReading: 'Ultima misura',
+          addBtn: '+ Registra',
+          noReadings: 'Nessun dato',
+          addFirstReading: 'Aggiungi la prima lettura',
+          howAreYouToday: 'Come stai oggi?',
+          howAreYouSub: 'Registra come ti senti per confrontarlo con la glicemia',
+          saved: 'Salvato',
+          energyLevel: 'Energia',
+          saveCheckin: 'Salva stato di oggi',
+          avg7d: 'Media 7g',
+          inRange: 'In target',
+          days7: '7 giorni',
+          energy: 'Energia',
+          avgOutOf5: 'media / 5',
+          trendTitle: 'Glicemia × Energia (7 giorni)',
+          trendSub: 'Apri "Grafici" per i dettagli',
+          seeAll: 'Vedi tutto →',
+          legendGlucose: 'Glicemia',
+          legendEnergy: 'Energia (1–5)',
+          targetBand: 'Zona buona',
+          smartSummary: 'Riepilogo smart',
+          newReading: 'Nuova misura glicemia',
+          enterValue: 'Inserisci valore',
+          legendGreen: 'Verde: Buona',
+          legendYellow: 'Giallo: Così così',
+          legendRed: 'Rosso: Alta o Bassa',
+          measurementMoment: 'Momento',
+          date: 'Data',
+          time: 'Ora',
+          howFeelingNow: 'Come ti senti adesso?',
+          howFeelingSub: 'Scegli uno o più stati',
+          notesOptional: 'Note (opzionale)',
+          notePlaceholder: 'Es.: pasto, camminata...',
+          saveRecord: 'Salva misura',
+          analysisTitle: 'Analisi e Grafici',
+          allPeriod: 'Tutto',
+          mainChartTitle: 'Glicemia ed Energia nel tempo',
+          mainChartSub: 'Tocca i punti per i dettagli',
+          distributionTitle: 'Distribuzione misure',
+          readingsCount: '{n} misure',
+          readingCountOne: '1 misura',
+          statAvg: 'Media',
+          statMin: 'Min',
+          statMax: 'Max',
+          statGmi: 'GMI est.*',
+          gmiDisclaimer: '*Stima indicativa; non sostituisce la HbA1c.',
+          avgByMoodTitle: 'Media per stato',
+          avgByMoodSub: 'Confronta quando ti senti in forma, stanco o stressato.',
+          avgByContextTitle: 'Media per momento',
+          noDataPeriod: 'Nessun dato nel periodo.',
+          exportCsv: 'Scarica CSV',
+          doctorReport: 'Report medico',
+          historyTitle: 'Cronologia',
+          recordsCount: '{n} voci',
+          recordCountOne: '1 voce',
+          filterAll: 'Tutte',
+          anyState: 'Qualsiasi stato',
+          noHistoryMatch: 'Nessuna voce trovata.',
+          deleteBtn: 'Elimina',
+          navHome: 'Home',
+          navAdd: 'Registra',
+          navCharts: 'Grafici',
+          navHistory: 'Storia',
+          settingsTitle: 'Impostazioni e Target',
+          languageLabel: 'Lingua',
+          unitLabel: 'Unità',
+          goalsDesc: 'Regola secondo il medico. Tra verde e rosso c’è il giallo.',
+          goalLowLabel: 'Rosso · Bassa sotto',
+          goalGreenFast: 'Verde · Digiuno fino a',
+          goalRedFast: 'Rosso · Alta digiuno',
+          goalGreenPost: 'Verde · 2h post fino a',
+          goalRedPost: 'Rosso · Alta 2h post',
+          saveGoals: 'Salva',
+          restoreDemo: 'Ripristina esempi',
+          clearAll: 'Cancella tutto',
+          seeCharts: 'Vedi grafici',
+          okContinue: 'OK, continua',
+          reportModalTitle: 'Riepilogo Visita',
+          printPdf: 'Stampa / PDF',
+          copyText: 'Copia testo',
+          today: 'Oggi',
+          yesterday: 'Ieri',
+          statusLowLabel: 'Bassa (Pericolo)',
+          statusLowShort: 'Bassa',
+          statusLowTitle: 'Glicemia bassa! Attenzione',
+          statusLowDesc: 'Anche l’ipoglicemia è pericolosa. Segui il piano del tuo medico.',
+          statusGoodLabel: 'Buona · In target',
+          statusGoodShort: 'Buona',
+          statusGoodTitle: 'Buona! Nel target',
+          statusGoodDesc: 'Ottimo risultato per questo momento!',
+          statusWarnLabel: 'Così così · Attenzione',
+          statusWarnShort: 'Attenzione',
+          statusWarnTitle: 'Così così · Poco alta',
+          statusWarnDesc: 'Tieni d’occhio la giornata e idratati.',
+          statusHighLabel: 'Alta (Pericolo)',
+          statusHighShort: 'Alta',
+          statusHighTitle: 'Glicemia alta! Allerta',
+          statusHighDesc: 'Ben oltre il target. Idratati e segui le indicazioni mediche.',
+          ctx_jejum: 'Digiuno',
+          ctx_antes: 'Prima dei pasti',
+          ctx_pos: '2h dopo pasti',
+          ctx_dormir: 'Prima di dormire',
+          ctx_outro: 'Altro',
+          mood_disposto: 'In forma',
+          mood_bem: 'Bene',
+          mood_cansado: 'Stanco/a',
+          mood_estressado: 'Stressato/a',
+          mood_tonto: 'Stordito/a',
+          mood_fome: 'Molta fame',
+          mood_sede: 'Molta sete',
+          energy_1: 'Esausto/a',
+          energy_2: 'Stanco/a',
+          energy_3: 'Normale',
+          energy_4: 'In forma',
+          energy_5: 'Pieno di energia',
+          insightNeedMore: 'Aggiungi almeno 3 misure con lo stato del giorno.',
+          insightCompare: 'In 14g media in forma: {aD} vs stanco/a: {aC} ({diff}).',
+          insightTir: 'In 14g il {tir}% di {n} misure era nella zona buona.',
+          toastSavedCheckin: 'Stato salvato!',
+          toastRemoved: 'Eliminato',
+          toastGoalsSaved: 'Salvato!',
+          toastDemoRestored: 'Esempi ripristinati',
+          toastCleared: 'Tutto cancellato',
+          toastNoExport: 'Nessun dato',
+          toastCsvDone: 'CSV scaricato!',
+          toastCopied: 'Copiato!',
+          toastCopyFail: 'Errore copia',
+          toastInvalidRange: 'Inserisci un valore valido',
+          reportHeader: 'GlicoDia — Report ({period})',
+          reportGenerated: 'Generato il {date}',
+          reportAvgMood: 'Media per stato',
+          reportMinMax: 'Min / Max',
+          reportLowWarnHigh: 'Bassa / Attenzione / Alta',
+          periodDays: 'Ultimi {d} giorni',
+          periodAll: 'Tutto',
+          csvHeader: 'Data,Ora,Glicemia ({unit}),Stato,Momento,Umore,Energia (1-5),Note'
+        },
+        zh: {
+          appSubtitle: '血糖与健康记录',
+          demoLoaded: '已加载示例数据。',
+          medicalDisclaimer: '本应用仅用于记录血糖仪/传感器数据，不能替代医生建议。',
+          lastReading: '最新记录',
+          addBtn: '+ 记录',
+          noReadings: '暂无记录',
+          addFirstReading: '添加第一条血糖记录',
+          howAreYouToday: '你今天感觉怎么样？',
+          howAreYouSub: '记录状态并与血糖趋势对比',
+          saved: '已保存',
+          energyLevel: '精力水平',
+          saveCheckin: '保存今日状态',
+          avg7d: '7日均值',
+          inRange: '达标率',
+          days7: '7天',
+          energy: '精力',
+          avgOutOf5: '平均 / 5',
+          trendTitle: '血糖 × 精力（7天）',
+          trendSub: '点击“图表”查看详细分析',
+          seeAll: '查看全部 →',
+          legendGlucose: '血糖',
+          legendEnergy: '精力 (1–5)',
+          targetBand: '良好范围',
+          smartSummary: '智能小结',
+          newReading: '新增血糖记录',
+          enterValue: '输入数值',
+          legendGreen: '绿色：良好',
+          legendYellow: '黄色：一般',
+          legendRed: '红色：偏高或偏低',
+          measurementMoment: '测量时间段',
+          date: '日期',
+          time: '时间',
+          howFeelingNow: '你现在感觉如何？',
+          howFeelingSub: '可选择一个或多个状态',
+          notesOptional: '备注（可选）',
+          notePlaceholder: '例如：饮食、运动、用药...',
+          saveRecord: '保存记录',
+          analysisTitle: '分析与图表',
+          allPeriod: '全部',
+          mainChartTitle: '血糖与精力变化',
+          mainChartSub: '点击或悬停数据点查看详情',
+          distributionTitle: '血糖分布',
+          readingsCount: '{n} 次记录',
+          readingCountOne: '1 次记录',
+          statAvg: '平均',
+          statMin: '最低',
+          statMax: '最高',
+          statGmi: '估算GMI*',
+          gmiDisclaimer: '*仅基于记录均值的参考估算，不能替代HbA1c检测。',
+          avgByMoodTitle: '不同状态的平均血糖',
+          avgByMoodSub: '对比精力充沛、疲劳、压力大时的血糖变化。',
+          avgByContextTitle: '各时段平均血糖',
+          noDataPeriod: '该时段暂无数据。',
+          exportCsv: '下载 CSV',
+          doctorReport: '医生摘要',
+          historyTitle: '历史记录',
+          recordsCount: '{n} 条',
+          recordCountOne: '1 条',
+          filterAll: '全部',
+          anyState: '任意状态',
+          noHistoryMatch: '没有符合条件的记录。',
+          deleteBtn: '删除',
+          navHome: '首页',
+          navAdd: '记录',
+          navCharts: '图表',
+          navHistory: '历史',
+          settingsTitle: '设置与目标',
+          languageLabel: '语言',
+          unitLabel: '单位',
+          goalsDesc: '请按医生建议调整范围。绿红之间为黄色提醒区间。',
+          goalLowLabel: '红色 · 偏低阈值（低于）',
+          goalGreenFast: '绿色 · 空腹/餐前上限',
+          goalRedFast: '红色 · 空腹偏高阈值',
+          goalGreenPost: '绿色 · 餐后2h上限',
+          goalRedPost: '红色 · 餐后偏高阈值',
+          saveGoals: '保存设置',
+          restoreDemo: '恢复示例',
+          clearAll: '清空全部',
+          seeCharts: '查看图表',
+          okContinue: '好的，继续',
+          reportModalTitle: '就诊摘要',
+          printPdf: '打印 / PDF',
+          copyText: '复制文本',
+          today: '今天',
+          yesterday: '昨天',
+          statusLowLabel: '偏低（危险）',
+          statusLowShort: '偏低',
+          statusLowTitle: '血糖偏低！请注意安全',
+          statusLowDesc: '低血糖同样危险。请遵循医生指导（如清醒时补充15克快糖，15分钟后复测），症状严重请立即就医。',
+          statusGoodLabel: '良好 · 达标',
+          statusGoodShort: '良好',
+          statusGoodTitle: '很好！血糖在目标范围内',
+          statusGoodDesc: '当前数值很理想，请继续记录状态和保持良好习惯！',
+          statusWarnLabel: '一般 · 注意',
+          statusWarnShort: '注意',
+          statusWarnTitle: '一般 · 略高于目标',
+          statusWarnDesc: '建议多喝水、留意上一餐并关注下次测量结果。',
+          statusHighLabel: '偏高（危险）',
+          statusHighShort: '偏高',
+          statusHighTitle: '血糖偏高！需要警惕',
+          statusHighDesc: '明显高于目标。请补充水分并遵医嘱处理，不适请及时就医。',
+          ctx_jejum: '空腹',
+          ctx_antes: '餐前',
+          ctx_pos: '餐后2小时',
+          ctx_dormir: '睡前',
+          ctx_outro: '其他',
+          mood_disposto: '精力充沛',
+          mood_bem: '良好',
+          mood_cansado: '疲劳',
+          mood_estressado: '有压力',
+          mood_tonto: '头晕',
+          mood_fome: '很饿',
+          mood_sede: '口渴',
+          energy_1: '非常疲惫',
+          energy_2: '偏累',
+          energy_3: '正常',
+          energy_4: '有活力',
+          energy_5: '精力满满',
+          insightNeedMore: '请至少记录3条带状态的数据以生成对比分析。',
+          insightCompare: '近14天精力充沛时均值 {aD}，疲劳时为 {aC}（{diff}）。',
+          insightTir: '近14天 {n} 次记录中，{tir}% 处于良好区间。',
+          toastSavedCheckin: '今日状态已保存！',
+          toastRemoved: '已删除记录',
+          toastGoalsSaved: '设置已保存！',
+          toastDemoRestored: '已恢复示例数据',
+          toastCleared: '已清空所有记录',
+          toastNoExport: '暂无可导出数据',
+          toastCsvDone: 'CSV 已下载！',
+          toastCopied: '摘要已复制！',
+          toastCopyFail: '复制失败',
+          toastInvalidRange: '请输入有效的血糖值',
+          reportHeader: 'GlicoDia — 摘要（{period}）',
+          reportGenerated: '生成日期：{date}',
+          reportAvgMood: '按状态平均血糖',
+          reportMinMax: '最低 / 最高',
+          reportLowWarnHigh: '偏低 / 注意 / 偏高',
+          periodDays: '近 {d} 天',
+          periodAll: '全部',
+          csvHeader: '日期,时间,血糖({unit}),状态,时段,感受,精力(1-5),备注'
+        },
+        ja: {
+          appSubtitle: '血糖値と体調の記録',
+          demoLoaded: 'サンプルデータを表示中です。',
+          medicalDisclaimer: '本アプリは測定値の記録用であり、医療アドバイスに代わるものではありません。',
+          lastReading: '最新の測定',
+          addBtn: '+ 記録',
+          noReadings: '記録なし',
+          addFirstReading: '最初の値を記録してください',
+          howAreYouToday: '今日の体調はどうですか？',
+          howAreYouSub: '体調と血糖値の関係をグラフで確認できます',
+          saved: '保存済み',
+          energyLevel: '元気度',
+          saveCheckin: '今日の体調を保存',
+          avg7d: '7日平均',
+          inRange: '目標内',
+          days7: '7日間',
+          energy: '元気度',
+          avgOutOf5: '平均 / 5',
+          trendTitle: '血糖値 × 元気度（7日間）',
+          trendSub: '「グラフ」で詳しく確認できます',
+          seeAll: 'すべて →',
+          legendGlucose: '血糖値',
+          legendEnergy: '元気度 (1–5)',
+          targetBand: '良好範囲',
+          smartSummary: 'サマリー',
+          newReading: '新しい血糖値を記録',
+          enterValue: '数値を入力',
+          legendGreen: '緑：良好',
+          legendYellow: '黄：注意',
+          legendRed: '赤：高すぎ／低すぎ',
+          measurementMoment: '測定タイミング',
+          date: '日付',
+          time: '時刻',
+          howFeelingNow: '今の体調は？',
+          howFeelingSub: '1つ以上選択できます',
+          notesOptional: 'メモ（任意）',
+          notePlaceholder: '例：食事、散歩、薬など',
+          saveRecord: '保存する',
+          analysisTitle: '分析・グラフ',
+          allPeriod: '全期間',
+          mainChartTitle: '血糖値と元気度の推移',
+          mainChartSub: '点をタップすると詳細が表示されます',
+          distributionTitle: '測定値の分布',
+          readingsCount: '{n} 件',
+          readingCountOne: '1 件',
+          statAvg: '平均',
+          statMin: '最小',
+          statMax: '最大',
+          statGmi: '推定GMI*',
+          gmiDisclaimer: '*記録平均に基づく参考値です。HbA1c検査の代わりにはなりません。',
+          avgByMoodTitle: '体調別の平均血糖値',
+          avgByMoodSub: '元気な日・疲れた日・ストレス時の傾向を比較できます。',
+          avgByContextTitle: 'タイミング別の平均',
+          noDataPeriod: 'この期間のデータはありません。',
+          exportCsv: 'CSVダウンロード',
+          doctorReport: '診察用まとめ',
+          historyTitle: '履歴',
+          recordsCount: '{n} 件',
+          recordCountOne: '1 件',
+          filterAll: 'すべて',
+          anyState: 'すべての体調',
+          noHistoryMatch: '条件に一致する記録がありません。',
+          deleteBtn: '削除',
+          navHome: 'ホーム',
+          navAdd: '記録',
+          navCharts: 'グラフ',
+          navHistory: '履歴',
+          settingsTitle: '設定・目標範囲',
+          languageLabel: '言語',
+          unitLabel: '単位',
+          goalsDesc: '医師の指示に合わせて調整してください。緑と赤の間が黄色（注意）です。',
+          goalLowLabel: '赤・低血糖ライン（未満）',
+          goalGreenFast: '緑・空腹/食前 上限',
+          goalRedFast: '赤・空腹/食前 高値',
+          goalGreenPost: '緑・食後2時間 上限',
+          goalRedPost: '赤・食後2時間 高値',
+          saveGoals: '設定を保存',
+          restoreDemo: 'サンプル復元',
+          clearAll: '全消去',
+          seeCharts: 'グラフを見る',
+          okContinue: 'OK、続ける',
+          reportModalTitle: '診察用サマリー',
+          printPdf: '印刷 / PDF',
+          copyText: 'コピー',
+          today: '今日',
+          yesterday: '昨日',
+          statusLowLabel: '低血糖（危険）',
+          statusLowShort: '低い',
+          statusLowTitle: '低血糖です！ご注意ください',
+          statusLowDesc: '低血糖も危険です。主治医の指示に従い、症状が強い場合はすぐに受診してください。',
+          statusGoodLabel: '良好・目標内',
+          statusGoodShort: '良好',
+          statusGoodTitle: '良好です！目標範囲内',
+          statusGoodDesc: '良い数値です。このまま体調もあわせて記録しましょう。',
+          statusWarnLabel: 'まあまあ・注意',
+          statusWarnShort: '注意',
+          statusWarnTitle: '少し高めです',
+          statusWarnDesc: '水分補給を心がけ、次回の測定も確認しましょう。',
+          statusHighLabel: '高血糖（危険）',
+          statusHighShort: '高い',
+          statusHighTitle: '血糖値が高いです！警戒',
+          statusHighDesc: '目標を大きく超えています。水分をとり、医師の指示に従ってください。',
+          ctx_jejum: '空腹時',
+          ctx_antes: '食前',
+          ctx_pos: '食後2時間',
+          ctx_dormir: '就寝前',
+          ctx_outro: 'その他',
+          mood_disposto: '元気',
+          mood_bem: '良い',
+          mood_cansado: '疲れ',
+          mood_estressado: 'ストレス',
+          mood_tonto: 'めまい',
+          mood_fome: '強い空腹',
+          mood_sede: '強いのどの渇き',
+          energy_1: 'とても疲れ',
+          energy_2: '疲れ気味',
+          energy_3: '普通',
+          energy_4: '元気',
+          energy_5: 'とても元気',
+          insightNeedMore: '体調付きの記録を3件以上追加すると比較できます。',
+          insightCompare: '過去14日間：元気な時の平均 {aD}、疲れた時は {aC}（{diff}）。',
+          insightTir: '過去14日間、{n}件中 {tir}% が良好範囲でした。',
+          toastSavedCheckin: '今日の体調を保存しました',
+          toastRemoved: '削除しました',
+          toastGoalsSaved: '設定を保存しました',
+          toastDemoRestored: 'サンプルを復元しました',
+          toastCleared: 'すべて消去しました',
+          toastNoExport: '出力データがありません',
+          toastCsvDone: 'CSVを保存しました',
+          toastCopied: 'コピーしました',
+          toastCopyFail: 'コピー失敗',
+          toastInvalidRange: '正しい数値を入力してください',
+          reportHeader: 'GlicoDia サマリー（{period}）',
+          reportGenerated: '作成日：{date}',
+          reportAvgMood: '体調別の平均',
+          reportMinMax: '最小 / 最大',
+          reportLowWarnHigh: '低い / 注意 / 高い',
+          periodDays: '過去{d}日間',
+          periodAll: '全期間',
+          csvHeader: '日付,時刻,血糖値({unit}),状態,タイミング,体調,元気度(1-5),メモ'
+        },
+        ko: {
+          appSubtitle: '혈당 및 컨디션 기록',
+          demoLoaded: '예시 데이터가 로드되었습니다.',
+          medicalDisclaimer: '이 앱은 혈당 측정값 기록용이며 의학적 조언을 대체하지 않습니다.',
+          lastReading: '최근 측정',
+          addBtn: '+ 기록',
+          noReadings: '기록 없음',
+          addFirstReading: '첫 혈당을 기록하세요',
+          howAreYouToday: '오늘 컨디션은 어때요?',
+          howAreYouSub: '컨디션을 기록해 혈당과 함께 분석합니다',
+          saved: '저장됨',
+          energyLevel: '에너지 수준',
+          saveCheckin: '오늘 상태 저장',
+          avg7d: '7일 평균',
+          inRange: '목표 내',
+          days7: '7일',
+          energy: '에너지',
+          avgOutOf5: '평균 / 5',
+          trendTitle: '혈당 × 에너지 (7일)',
+          trendSub: '"차트"에서 자세히 확인하세요',
+          seeAll: '전체 보기 →',
+          legendGlucose: '혈당',
+          legendEnergy: '에너지 (1–5)',
+          targetBand: '양호 구간',
+          smartSummary: '스마트 요약',
+          newReading: '새 혈당 기록',
+          enterValue: '수치 입력',
+          legendGreen: '초록: 좋음',
+          legendYellow: '노랑: 보통',
+          legendRed: '빨강: 높음/낮음',
+          measurementMoment: '측정 시점',
+          date: '날짜',
+          time: '시간',
+          howFeelingNow: '지금 기분/컨디션은?',
+          howFeelingSub: '하나 이상 선택할 수 있습니다',
+          notesOptional: '메모 (선택)',
+          notePlaceholder: '예: 식사, 산책, 약 복용...',
+          saveRecord: '저장하기',
+          analysisTitle: '분석 및 차트',
+          allPeriod: '전체',
+          mainChartTitle: '시간별 혈당 및 에너지',
+          mainChartSub: '점을 눌러 상세 정보를 확인하세요',
+          distributionTitle: '측정 분포',
+          readingsCount: '{n}회',
+          readingCountOne: '1회',
+          statAvg: '평균',
+          statMin: '최저',
+          statMax: '최고',
+          statGmi: '추정GMI*',
+          gmiDisclaimer: '*기록 평균 기반 추정치이며 HbA1c 검사를 대체하지 않습니다.',
+          avgByMoodTitle: '컨디션별 평균 혈당',
+          avgByMoodSub: '활기찬 날, 피곤한 날, 스트레스 시 혈당 비교.',
+          avgByContextTitle: '시점별 평균',
+          noDataPeriod: '이 기간의 데이터가 없습니다.',
+          exportCsv: 'CSV 다운로드',
+          doctorReport: '진료용 요약',
+          historyTitle: '기록 내역',
+          recordsCount: '{n}건',
+          recordCountOne: '1건',
+          filterAll: '전체',
+          anyState: '모든 상태',
+          noHistoryMatch: '조건에 맞는 기록이 없습니다.',
+          deleteBtn: '삭제',
+          navHome: '홈',
+          navAdd: '기록',
+          navCharts: '차트',
+          navHistory: '내역',
+          settingsTitle: '설정 및 목표',
+          languageLabel: '언어',
+          unitLabel: '단위',
+          goalsDesc: '주치의 기준에 맞춰 조정하세요. 초록과 빨강 사이는 노랑(주의)입니다.',
+          goalLowLabel: '빨강 · 저혈당 기준 미만',
+          goalGreenFast: '초록 · 공복/식전 상한',
+          goalRedFast: '빨강 · 공복 고혈당 기준',
+          goalGreenPost: '초록 · 식후2시간 상한',
+          goalRedPost: '빨강 · 식후2시간 고혈당',
+          saveGoals: '설정 저장',
+          restoreDemo: '예시 복원',
+          clearAll: '전체 삭제',
+          seeCharts: '차트 보기',
+          okContinue: '확인',
+          reportModalTitle: '진료용 요약',
+          printPdf: '인쇄 / PDF',
+          copyText: '텍스트 복사',
+          today: '오늘',
+          yesterday: '어제',
+          statusLowLabel: '낮음 (위험)',
+          statusLowShort: '낮음',
+          statusLowTitle: '저혈당! 주의하세요',
+          statusLowDesc: '저혈당도 매우 위험합니다. 주치의 지침을 따르고 증상이 심하면 즉시 도움을 받으세요.',
+          statusGoodLabel: '좋음 · 목표 내',
+          statusGoodShort: '좋음',
+          statusGoodTitle: '좋아요! 목표 범위 내',
+          statusGoodDesc: '훌륭한 수치입니다. 계속 기록해보세요!',
+          statusWarnLabel: '보통 · 주의',
+          statusWarnShort: '주의',
+          statusWarnTitle: '보통 · 약간 높음',
+          statusWarnDesc: '물을 충분히 마시고 다음 측정을 확인해 보세요.',
+          statusHighLabel: '높음 (위험)',
+          statusHighShort: '높음',
+          statusHighTitle: '고혈당! 경고',
+          statusHighDesc: '목표보다 많이 높습니다. 수분 섭취 후 의료 지침을 따르세요.',
+          ctx_jejum: '공복',
+          ctx_antes: '식전',
+          ctx_pos: '식후 2시간',
+          ctx_dormir: '취침 전',
+          ctx_outro: '기타',
+          mood_disposto: '활기참',
+          mood_bem: '좋음',
+          mood_cansado: '피곤함',
+          mood_estressado: '스트레스',
+          mood_tonto: '어지러움',
+          mood_fome: '배고픔',
+          mood_sede: '갈증',
+          energy_1: '매우 피곤',
+          energy_2: '피곤',
+          energy_3: '보통',
+          energy_4: '활기참',
+          energy_5: '에너지 넘침',
+          insightNeedMore: '상태가 포함된 기록 3건 이상이면 비교 분석이 표시됩니다.',
+          insightCompare: '최근 14일 활기찬 날 평균 {aD}, 피곤한 날 {aC} ({diff}).',
+          insightTir: '최근 14일간 {n}회 중 {tir}%가 양호 구간이었습니다.',
+          toastSavedCheckin: '오늘 상태가 저장되었습니다',
+          toastRemoved: '삭제됨',
+          toastGoalsSaved: '저장되었습니다',
+          toastDemoRestored: '예시 데이터 복원됨',
+          toastCleared: '모든 기록 삭제됨',
+          toastNoExport: '내보낼 데이터 없음',
+          toastCsvDone: 'CSV 다운로드 완료!',
+          toastCopied: '복사되었습니다!',
+          toastCopyFail: '복사 실패',
+          toastInvalidRange: '유효한 혈당 값을 입력하세요',
+          reportHeader: 'GlicoDia 요약 ({period})',
+          reportGenerated: '생성일: {date}',
+          reportAvgMood: '컨디션별 평균',
+          reportMinMax: '최저 / 최고',
+          reportLowWarnHigh: '낮음 / 주의 / 높음',
+          periodDays: '최근 {d}일',
+          periodAll: '전체',
+          csvHeader: '날짜,시간,혈당({unit}),상태,시점,컨디션,에너지(1-5),메모'
+        },
+        ar: {
+          appSubtitle: 'تتبع السكر والعافية',
+          demoLoaded: 'تم تحميل بيانات تجريبية.',
+          medicalDisclaimer: 'يسجل التطبيق قراءات جهاز السكر ولا يغني عن الاستشارة الطبية.',
+          lastReading: 'آخر قراءة',
+          addBtn: '+ تسجيل',
+          noReadings: 'لا توجد قراءات',
+          addFirstReading: 'أضف قراءتك الأولى',
+          howAreYouToday: 'كيف حالك اليوم؟',
+          howAreYouSub: 'سجل نشاطك لمقارنته مع مستوى السكر',
+          saved: 'تم الحفظ',
+          energyLevel: 'مستوى الطاقة',
+          saveCheckin: 'حفظ حالة اليوم',
+          avg7d: 'متوسط 7 أيام',
+          inRange: 'ضمن الهدف',
+          days7: '7 أيام',
+          energy: 'الطاقة',
+          avgOutOf5: 'متوسط / 5',
+          trendTitle: 'السكر × الطاقة (7 أيام)',
+          trendSub: 'افتح "الرسوم" للتحليل الكامل',
+          seeAll: 'عرض الكل ←',
+          legendGlucose: 'السكر',
+          legendEnergy: 'الطاقة (1–5)',
+          targetBand: 'النطاق الجيد',
+          smartSummary: 'ملخص ذكي',
+          newReading: 'قراءة سكر جديدة',
+          enterValue: 'أدخل القيمة',
+          legendGreen: 'أخضر: جيد',
+          legendYellow: 'أصفر: متوسط',
+          legendRed: 'أحمر: مرتفع أو منخفض',
+          measurementMoment: 'وقت القياس',
+          date: 'التاريخ',
+          time: 'الوقت',
+          howFeelingNow: 'كيف تشعر الآن؟',
+          howFeelingSub: 'اختر حالة أو أكثر لمتابعتها في الرسوم',
+          notesOptional: 'ملاحظات (اختياري)',
+          notePlaceholder: 'مثال: وجبة، مشي، دواء...',
+          saveRecord: 'حفظ القراءة',
+          analysisTitle: 'التحليل والرسوم',
+          allPeriod: 'الكل',
+          mainChartTitle: 'السكر والطاقة عبر الوقت',
+          mainChartSub: 'اضغط على النقاط لعرض التفاصيل',
+          distributionTitle: 'توزيع القراءات',
+          readingsCount: '{n} قراءات',
+          readingCountOne: 'قراءة واحدة',
+          statAvg: 'المتوسط',
+          statMin: 'الأدنى',
+          statMax: 'الأعلى',
+          statGmi: 'GMI تقديري*',
+          gmiDisclaimer: '*تقدير إرشادي فقط ولا يغني عن فحص HbA1c.',
+          avgByMoodTitle: 'متوسط السكر حسب الحالة',
+          avgByMoodSub: 'قارن القراءات عند النشاط أو التعب أو التوتر.',
+          avgByContextTitle: 'المتوسط حسب وقت القياس',
+          noDataPeriod: 'لا توجد بيانات لهذه الفترة.',
+          exportCsv: 'تحميل CSV',
+          doctorReport: 'ملخص للطبيب',
+          historyTitle: 'السجل',
+          recordsCount: '{n} سجلات',
+          recordCountOne: 'سجل واحد',
+          filterAll: 'الكل',
+          anyState: 'أي حالة',
+          noHistoryMatch: 'لا توجد سجلات مطابقة.',
+          deleteBtn: 'حذف',
+          navHome: 'الرئيسية',
+          navAdd: 'تسجيل',
+          navCharts: 'الرسوم',
+          navHistory: 'السجل',
+          settingsTitle: 'الإعدادات والأهداف',
+          languageLabel: 'اللغة',
+          unitLabel: 'الوحدة',
+          goalsDesc: 'اضبط الحدود حسب توجيه طبيبك. بين الأخضر والأحمر تقع المنطقة الصفراء.',
+          goalLowLabel: 'أحمر · منخفض أقل من',
+          goalGreenFast: 'أخضر · صائم/قبل الأكل حتى',
+          goalRedFast: 'أحمر · مرتفع صائم',
+          goalGreenPost: 'أخضر · بعد ساعتين حتى',
+          goalRedPost: 'أحمر · مرتفع بعد ساعتين',
+          saveGoals: 'حفظ الإعدادات',
+          restoreDemo: 'استعادة الأمثلة',
+          clearAll: 'مسح الكل',
+          seeCharts: 'الرسوم',
+          okContinue: 'حسناً، متابعة',
+          reportModalTitle: 'ملخص الزيارة الطبية',
+          printPdf: 'طباعة / PDF',
+          copyText: 'نسخ النص',
+          today: 'اليوم',
+          yesterday: 'أمس',
+          statusLowLabel: 'منخفض (خطر)',
+          statusLowShort: 'منخفض',
+          statusLowTitle: 'سكر منخفض! انتبه',
+          statusLowDesc: 'انخفاض السكر خطير أيضاً. اتبع تعليمات طبيبك واطلب المساعدة عند الأعراض الشديدة.',
+          statusGoodLabel: 'جيد · ضمن الهدف',
+          statusGoodShort: 'جيد',
+          statusGoodTitle: 'جيد! ضمن النطاق المستهدف',
+          statusGoodDesc: 'نتيجة ممتازة لهذا الوقت. استمر في التتبع!',
+          statusWarnLabel: 'متوسط · انتباه',
+          statusWarnShort: 'انتباه',
+          statusWarnTitle: 'متوسط · أعلى قليلاً',
+          statusWarnDesc: 'اشرب الماء وراقب القراءة القادمة.',
+          statusHighLabel: 'مرتفع (خطر)',
+          statusHighShort: 'مرتفع',
+          statusHighTitle: 'سكر مرتفع! تنبيه',
+          statusHighDesc: 'أعلى بكثير من الهدف. اشرب الماء واتبع خطة طبيبك.',
+          ctx_jejum: 'صائم',
+          ctx_antes: 'قبل الأكل',
+          ctx_pos: 'بعد ساعتين',
+          ctx_dormir: 'قبل النوم',
+          ctx_outro: 'أخرى',
+          mood_disposto: 'نشيط',
+          mood_bem: 'بخير',
+          mood_cansado: 'متعب',
+          mood_estressado: 'متوتر',
+          mood_tonto: 'دوار',
+          mood_fome: 'جوع شديد',
+          mood_sede: 'عطش شديد',
+          energy_1: 'مرهق جداً',
+          energy_2: 'متعب',
+          energy_3: 'عادي',
+          energy_4: 'نشيط',
+          energy_5: 'طاقة عالية',
+          insightNeedMore: 'أضف 3 قراءات مع الحالة لعرض المقارنات.',
+          insightCompare: 'خلال 14 يوماً: المتوسط عند النشاط {aD} مقابل {aC} عند التعب ({diff}).',
+          insightTir: 'خلال 14 يوماً، كانت {tir}% من {n} قراءات ضمن النطاق الجيد.',
+          toastSavedCheckin: 'تم حفظ حالة اليوم!',
+          toastRemoved: 'تم الحذف',
+          toastGoalsSaved: 'تم حفظ الإعدادات!',
+          toastDemoRestored: 'تمت استعادة الأمثلة',
+          toastCleared: 'تم مسح السجل',
+          toastNoExport: 'لا توجد بيانات للتصدير',
+          toastCsvDone: 'تم تحميل CSV!',
+          toastCopied: 'تم النسخ!',
+          toastCopyFail: 'فشل النسخ',
+          toastInvalidRange: 'أدخل قيمة صالحة',
+          reportHeader: 'GlicoDia — ملخص ({period})',
+          reportGenerated: 'تاريخ الإنشاء: {date}',
+          reportAvgMood: 'المتوسط حسب الحالة',
+          reportMinMax: 'الأدنى / الأعلى',
+          reportLowWarnHigh: 'منخفض / انتباه / مرتفع',
+          periodDays: 'آخر {d} أيام',
+          periodAll: 'الكل',
+          csvHeader: 'التاريخ,الوقت,السكر ({unit}),الحالة,الوقت,الشعور,الطاقة (1-5),ملاحظات'
+        },
+        hi: {
+          appSubtitle: 'शुगर और स्वास्थ्य ट्रैकर',
+          demoLoaded: 'उदाहरण डेटा लोड किया गया।',
+          medicalDisclaimer: 'यह ऐप रीडिंग रिकॉर्ड करने के लिए है और डॉक्टर की सलाह का विकल्प नहीं है।',
+          lastReading: 'अंतिम रीडिंग',
+          addBtn: '+ दर्ज करें',
+          noReadings: 'कोई रीडिंग नहीं',
+          addFirstReading: 'अपनी पहली रीडिंग जोड़ें',
+          howAreYouToday: 'आज आप कैसा महसूस कर रहे हैं?',
+          howAreYouSub: 'शुगर से तुलना के लिए अपनी ऊर्जा दर्ज करें',
+          saved: 'सहेजा गया',
+          energyLevel: 'ऊर्जा स्तर',
+          saveCheckin: 'आज की स्थिति सहेजें',
+          avg7d: '7 दिन औसत',
+          inRange: 'लक्ष्य में',
+          days7: '7 दिन',
+          energy: 'ऊर्जा',
+          avgOutOf5: 'औसत / 5',
+          trendTitle: 'शुगर × ऊर्जा (7 दिन)',
+          trendSub: 'विस्तार के लिए "चार्ट" खोलें',
+          seeAll: 'सभी देखें →',
+          legendGlucose: 'ग्लूकोज़',
+          legendEnergy: 'ऊर्जा (1–5)',
+          targetBand: 'अच्छी सीमा',
+          smartSummary: 'स्मार्ट सारांश',
+          newReading: 'नई शुगर रीडिंग',
+          enterValue: 'मान दर्ज करें',
+          legendGreen: 'हरा: अच्छा',
+          legendYellow: 'पीला: ठीक-ठाक',
+          legendRed: 'लाल: बहुत ज़्यादा/कम',
+          measurementMoment: 'माप का समय',
+          date: 'तारीख',
+          time: 'समय',
+          howFeelingNow: 'अभी कैसा महसूस हो रहा है?',
+          howFeelingSub: 'एक या अधिक विकल्प चुनें',
+          notesOptional: 'नोट्स (वैकल्पिक)',
+          notePlaceholder: 'उदा.: भोजन, टहलना, दवा...',
+          saveRecord: 'सहेजें',
+          analysisTitle: 'विश्लेषण और चार्ट',
+          allPeriod: 'सभी',
+          mainChartTitle: 'समय के साथ शुगर और ऊर्जा',
+          mainChartSub: 'विवरण के लिए बिंदुओं पर टैप करें',
+          distributionTitle: 'रीडिंग वितरण',
+          readingsCount: '{n} रीडिंग',
+          readingCountOne: '1 रीडिंग',
+          statAvg: 'औसत',
+          statMin: 'न्यूनतम',
+          statMax: 'अधिकतम',
+          statGmi: 'अनुमानित GMI*',
+          gmiDisclaimer: '*यह केवल अनुमान है; HbA1c जांच का विकल्प नहीं।',
+          avgByMoodTitle: 'स्थिति के अनुसार औसत शुगर',
+          avgByMoodSub: 'ऊर्जावान, थके या तनावग्रस्त दिनों की तुलना करें।',
+          avgByContextTitle: 'समय के अनुसार औसत',
+          noDataPeriod: 'इस अवधि में कोई डेटा नहीं।',
+          exportCsv: 'CSV डाउनलोड',
+          doctorReport: 'डॉक्टर सारांश',
+          historyTitle: 'इतिहास',
+          recordsCount: '{n} रिकॉर्ड',
+          recordCountOne: '1 रिकॉर्ड',
+          filterAll: 'सभी',
+          anyState: 'कोई भी स्थिति',
+          noHistoryMatch: 'कोई रिकॉर्ड नहीं मिला।',
+          deleteBtn: 'हटाएं',
+          navHome: 'होम',
+          navAdd: 'दर्ज करें',
+          navCharts: 'चार्ट',
+          navHistory: 'इतिहास',
+          settingsTitle: 'सेटिंग्स और लक्ष्य',
+          languageLabel: 'भाषा',
+          unitLabel: 'इकाई',
+          goalsDesc: 'डॉक्टर की सलाह अनुसार सीमा तय करें। हरे और लाल के बीच पीली सीमा है।',
+          goalLowLabel: 'लाल · कम (इससे नीचे)',
+          goalGreenFast: 'हरा · खाली पेट सीमा',
+          goalRedFast: 'लाल · खाली पेट उच्च',
+          goalGreenPost: 'हरा · भोजन बाद 2घं सीमा',
+          goalRedPost: 'लाल · भोजन बाद उच्च',
+          saveGoals: 'सहेजें',
+          restoreDemo: 'उदाहरण वापस लाएं',
+          clearAll: 'सब साफ़ करें',
+          seeCharts: 'चार्ट देखें',
+          okContinue: 'ठीक है',
+          reportModalTitle: 'डॉक्टर सारांश',
+          printPdf: 'प्रिंट / PDF',
+          copyText: 'कॉपी करें',
+          today: 'आज',
+          yesterday: 'कल',
+          statusLowLabel: 'कम (खतरा)',
+          statusLowShort: 'कम',
+          statusLowTitle: 'शुगर कम है! सावधान रहें',
+          statusLowDesc: 'लो शुगर भी खतरनाक है। डॉक्टर के निर्देश का पालन करें और गंभीर लक्षणों पर तुरंत मदद लें।',
+          statusGoodLabel: 'अच्छा · लक्ष्य में',
+          statusGoodShort: 'अच्छा',
+          statusGoodTitle: 'अच्छा! लक्ष्य सीमा में',
+          statusGoodDesc: 'इस समय के लिए बहुत अच्छी रीडिंग है!',
+          statusWarnLabel: 'ठीक-ठाक · ध्यान',
+          statusWarnShort: 'ध्यान',
+          statusWarnTitle: 'थोड़ा ऊपर है',
+          statusWarnDesc: 'पानी पिएं और अगली रीडिंग पर नज़र रखें।',
+          statusHighLabel: 'उच्च (खतरा)',
+          statusHighShort: 'उच्च',
+          statusHighTitle: 'शुगर बहुत ज़्यादा है!',
+          statusHighDesc: 'लक्ष्य से काफी ऊपर है। पानी पिएं और डॉक्टर के निर्देश मानें।',
+          ctx_jejum: 'खाली पेट',
+          ctx_antes: 'भोजन से पहले',
+          ctx_pos: 'भोजन बाद 2घं',
+          ctx_dormir: 'सोने से पहले',
+          ctx_outro: 'अन्य',
+          mood_disposto: 'ऊर्जावान',
+          mood_bem: 'अच्छा',
+          mood_cansado: 'थका हुआ',
+          mood_estressado: 'तनाव',
+          mood_tonto: 'चक्कर',
+          mood_fome: 'अधिक भूख',
+          mood_sede: 'अधिक प्यास',
+          energy_1: 'बहुत थकान',
+          energy_2: 'थका',
+          energy_3: 'सामान्य',
+          energy_4: 'ऊर्जावान',
+          energy_5: 'पूरी ऊर्जा',
+          insightNeedMore: 'तुलना देखने के लिए कम से कम 3 रीडिंग जोड़ें।',
+          insightCompare: '14 दिनों में ऊर्जावान रहने पर औसत {aD}, थकान पर {aC} ({diff})।',
+          insightTir: '14 दिनों में {n} में से {tir}% रीडिंग अच्छी सीमा में थीं।',
+          toastSavedCheckin: 'आज की स्थिति सहेजी गई!',
+          toastRemoved: 'हटाया गया',
+          toastGoalsSaved: 'सेटिंग्स सहेजी गईं!',
+          toastDemoRestored: 'उदाहरण बहाल',
+          toastCleared: 'सभी रिकॉर्ड हटाए गए',
+          toastNoExport: 'डेटा नहीं है',
+          toastCsvDone: 'CSV डाउनलोड हुआ!',
+          toastCopied: 'कॉपी किया गया!',
+          toastCopyFail: 'कॉपी नहीं हो सका',
+          toastInvalidRange: 'सही मान दर्ज करें',
+          reportHeader: 'GlicoDia — सारांश ({period})',
+          reportGenerated: 'दिनांक: {date}',
+          reportAvgMood: 'स्थिति अनुसार औसत',
+          reportMinMax: 'न्यूनतम / अधिकतम',
+          reportLowWarnHigh: 'कम / ध्यान / उच्च',
+          periodDays: 'पिछले {d} दिन',
+          periodAll: 'सभी',
+          csvHeader: 'तारीख,समय,शुगर({unit}),स्थिति,समय,मूड,ऊर्जा(1-5),नोट्स'
+        },
+        ru: {
+          appSubtitle: 'Дневник глюкозы и самочувствия',
+          demoLoaded: 'Загружены примеры.',
+          medicalDisclaimer: 'Приложение фиксирует измерения и не заменяет консультацию врача.',
+          lastReading: 'Последний замер',
+          addBtn: '+ Запись',
+          noReadings: 'Нет записей',
+          addFirstReading: 'Добавьте первый замер',
+          howAreYouToday: 'Как вы сегодня?',
+          howAreYouSub: 'Отмечайте самочувствие для сравнения с глюкозой',
+          saved: 'Сохранено',
+          energyLevel: 'Уровень энергии',
+          saveCheckin: 'Сохранить состояние',
+          avg7d: 'Сред. 7д',
+          inRange: 'В цели',
+          days7: '7 дней',
+          energy: 'Энергия',
+          avgOutOf5: 'сред. / 5',
+          trendTitle: 'Глюкоза × Энергия (7 дней)',
+          trendSub: 'Откройте «Графики» для анализа',
+          seeAll: 'Все →',
+          legendGlucose: 'Глюкоза',
+          legendEnergy: 'Энергия (1–5)',
+          targetBand: 'Норма',
+          smartSummary: 'Сводка',
+          newReading: 'Новый замер глюкозы',
+          enterValue: 'Введите значение',
+          legendGreen: 'Зелёный: Хорошо',
+          legendYellow: 'Жёлтый: Средне',
+          legendRed: 'Красный: Выше / Ниже',
+          measurementMoment: 'Когда измеряли',
+          date: 'Дата',
+          time: 'Время',
+          howFeelingNow: 'Как вы себя чувствуете?',
+          howFeelingSub: 'Выберите одно или несколько состояний',
+          notesOptional: 'Заметки (необяз.)',
+          notePlaceholder: 'Напр.: еда, прогулка, лекарство...',
+          saveRecord: 'Сохранить',
+          analysisTitle: 'Анализ и графики',
+          allPeriod: 'Всё',
+          mainChartTitle: 'Глюкоза и энергия',
+          mainChartSub: 'Нажмите на точки для подробностей',
+          distributionTitle: 'Распределение замеров',
+          readingsCount: '{n} замеров',
+          readingCountOne: '1 замер',
+          statAvg: 'Среднее',
+          statMin: 'Мин.',
+          statMax: 'Макс.',
+          statGmi: 'Оцен. GMI*',
+          gmiDisclaimer: '*Ориентировочная оценка; не заменяет анализ HbA1c.',
+          avgByMoodTitle: 'Средняя глюкоза по состоянию',
+          avgByMoodSub: 'Сравните дни бодрости, усталости и стресса.',
+          avgByContextTitle: 'Среднее по времени',
+          noDataPeriod: 'Нет данных за период.',
+          exportCsv: 'Скачать CSV',
+          doctorReport: 'Отчёт врачу',
+          historyTitle: 'История',
+          recordsCount: '{n} записей',
+          recordCountOne: '1 запись',
+          filterAll: 'Все',
+          anyState: 'Любое состояние',
+          noHistoryMatch: 'Записи не найдены.',
+          deleteBtn: 'Удалить',
+          navHome: 'Главная',
+          navAdd: 'Запись',
+          navCharts: 'Графики',
+          navHistory: 'История',
+          settingsTitle: 'Настройки и цели',
+          languageLabel: 'Язык',
+          unitLabel: 'Единицы',
+          goalsDesc: 'Настройте нормы по рекомендации врача. Между зелёным и красным — жёлтая зона.',
+          goalLowLabel: 'Красный · Низкий ниже',
+          goalGreenFast: 'Зелёный · Натощак до',
+          goalRedFast: 'Красный · Высокий натощак',
+          goalGreenPost: 'Зелёный · После еды до',
+          goalRedPost: 'Красный · Высокий после еды',
+          saveGoals: 'Сохранить',
+          restoreDemo: 'Вернуть примеры',
+          clearAll: 'Очистить всё',
+          seeCharts: 'Графики',
+          okContinue: 'ОК, далее',
+          reportModalTitle: 'Сводка для врача',
+          printPdf: 'Печать / PDF',
+          copyText: 'Копировать',
+          today: 'Сегодня',
+          yesterday: 'Вчера',
+          statusLowLabel: 'Низкий (Опасно)',
+          statusLowShort: 'Низкий',
+          statusLowTitle: 'Низкая глюкоза! Опасно',
+          statusLowDesc: 'Гипогликемия опасна. Следуйте плану врача и обратитесь за помощью при сильных симптомах.',
+          statusGoodLabel: 'Хорошо · В норме',
+          statusGoodShort: 'Хорошо',
+          statusGoodTitle: 'Хорошо! В пределах цели',
+          statusGoodDesc: 'Отличный результат для этого времени!',
+          statusWarnLabel: 'Средне · Внимание',
+          statusWarnShort: 'Внимание',
+          statusWarnTitle: 'Немного выше цели',
+          statusWarnDesc: 'Пейте воду и проверьте следующий замер.',
+          statusHighLabel: 'Высокий (Опасно)',
+          statusHighShort: 'Высокий',
+          statusHighTitle: 'Высокая глюкоза! Тревога',
+          statusHighDesc: 'Значительно выше цели. Пейте воду и следуйте рекомендациям врача.',
+          ctx_jejum: 'Натощак',
+          ctx_antes: 'До еды',
+          ctx_pos: 'Через 2ч после еды',
+          ctx_dormir: 'Перед сном',
+          ctx_outro: 'Другое',
+          mood_disposto: 'Бодрый',
+          mood_bem: 'Хорошо',
+          mood_cansado: 'Устал',
+          mood_estressado: 'Стресс',
+          mood_tonto: 'Головокружение',
+          mood_fome: 'Сильный голод',
+          mood_sede: 'Сильная жажда',
+          energy_1: 'Очень устал',
+          energy_2: 'Устал',
+          energy_3: 'Норма',
+          energy_4: 'Бодрый',
+          energy_5: 'Полон сил',
+          insightNeedMore: 'Добавьте минимум 3 записи с состоянием для сравнения.',
+          insightCompare: 'За 14д среднее в бодрости {aD} против {aC} при усталости ({diff}).',
+          insightTir: 'За 14д {tir}% из {n} замеров были в зелёной зоне.',
+          toastSavedCheckin: 'Состояние сохранено!',
+          toastRemoved: 'Удалено',
+          toastGoalsSaved: 'Сохранено!',
+          toastDemoRestored: 'Примеры восстановлены',
+          toastCleared: 'Все записи удалены',
+          toastNoExport: 'Нет данных',
+          toastCsvDone: 'CSV скачан!',
+          toastCopied: 'Скопировано!',
+          toastCopyFail: 'Ошибка копирования',
+          toastInvalidRange: 'Введите корректное значение',
+          reportHeader: 'GlicoDia — Отчёт ({period})',
+          reportGenerated: 'Создано: {date}',
+          reportAvgMood: 'Среднее по состоянию',
+          reportMinMax: 'Мин / Макс',
+          reportLowWarnHigh: 'Низкий / Внимание / Высокий',
+          periodDays: 'Последние {d} дн.',
+          periodAll: 'Всё время',
+          csvHeader: 'Дата,Время,Глюкоза({unit}),Статус,Момент,Состояние,Энергия(1-5),Заметки'
+        }
+      };
+
+      const CONTEXT_IDS = ['jejum', 'antes', 'pos', 'dormir', 'outro'];
+      const MOOD_DEFS = [
+        { id: 'disposto', emoji: '⚡' },
+        { id: 'bem', emoji: '🙂' },
+        { id: 'cansado', emoji: '😴' },
+        { id: 'estressado', emoji: '😣' },
+        { id: 'tonto', emoji: '😵' },
+        { id: 'fome', emoji: '🍽️' },
+        { id: 'sede', emoji: '💧' }
+      ];
+
+      const DEFAULT_GOALS = {
+        low: 70,
+        highFasting: 130,
+        alertFasting: 180,
+        highPost: 180,
+        alertPost: 240
+      };
+
+      let lang = loadJSON(LANG_KEY, 'pt-BR');
+      if (!I18N[lang]) lang = 'pt-BR';
+      let unit = loadJSON(UNIT_KEY, 'mg/dL');
+      if (unit !== 'mg/dL' && unit !== 'mmol/L') unit = 'mg/dL';
+
+      let goals = Object.assign({}, DEFAULT_GOALS, loadJSON(GOALS_KEY, DEFAULT_GOALS));
+      let entries = loadJSON(STORAGE_KEY, null);
+      let checkins = loadJSON(CHECKIN_KEY, {});
+      let currentTab = 'home';
+      let selectedPeriod = 7;
+      let historyStatusFilter = 'all';
+      let historyMoodFilter = 'all';
+
+      let formContext = 'jejum';
+      let formMoods = ['bem'];
+      let formEnergy = 3;
+      let homeMoods = ['disposto'];
+      let homeEnergy = 4;
+      let mainChartPoints = [];
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch { return fallback; }
+      }
+      function saveJSON(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+      }
+
+      // i18n helper
+      function t(key, vars) {
+        const dict = I18N[lang] || I18N['pt-BR'];
+        let str = (dict[key] !== undefined ? dict[key] : I18N['en'][key]) || key;
+        if (vars) {
+          Object.entries(vars).forEach(([k, v]) => {
+            str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(v));
+          });
+        }
+        return str;
+      }
+
+      // Unit conversion (always stored internally as mg/dL)
+      function toDisplayVal(mgdl) {
+        if (unit === 'mmol/L') return Number((mgdl / MMOL_FACTOR).toFixed(1));
+        return Math.round(mgdl);
+      }
+      function formatVal(mgdl, withUnit) {
+        const v = unit === 'mmol/L' ? (mgdl / MMOL_FACTOR).toFixed(1) : String(Math.round(mgdl));
+        return withUnit ? `${v} ${unit}` : v;
+      }
+      function fromInputToMgdl(val) {
+        return unit === 'mmol/L' ? Math.round(val * MMOL_FACTOR) : Math.round(val);
+      }
+
+      function populateLangSelects() {
+        ['header-lang-select', 'settings-lang'].forEach(id => {
+          const sel = document.getElementById(id);
+          if (!sel) return;
+          sel.innerHTML = LANGUAGES.map(l =>
+            `<option value="${l.code}">${l.flag} ${id === 'header-lang-select' ? l.short + ' · ' + l.label : l.label}</option>`
+          ).join('');
+          sel.value = lang;
+        });
+      }
+
+      function applyStaticTranslations() {
+        const langMeta = LANGUAGES.find(l => l.code === lang) || LANGUAGES[0];
+        document.documentElement.lang = lang;
+        document.documentElement.dir = langMeta.dir === 'rtl' ? 'rtl' : 'ltr';
+        document.title = `GlicoDia — ${t('appSubtitle')}`;
+
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+          const key = el.getAttribute('data-i18n');
+          el.textContent = t(key);
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+          el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+        });
+        document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+          el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+        });
+        document.querySelectorAll('.unit-label').forEach(el => {
+          el.textContent = unit;
+        });
+        document.getElementById('input-glucose').placeholder = unit === 'mmol/L' ? '6.1' : '110';
+        document.getElementById('input-glucose').step = unit === 'mmol/L' ? '0.1' : '1';
+        populateMoodFilterDropdown();
+      }
+
+      function setLanguage(newLang) {
+        if (!I18N[newLang]) return;
+        lang = newLang;
+        saveJSON(LANG_KEY, lang);
+        populateLangSelects();
+        applyStaticTranslations();
+        renderAll();
+        updateFormLiveStatus();
+      }
+
+      function setUnit(newUnit) {
+        unit = newUnit === 'mmol/L' ? 'mmol/L' : 'mg/dL';
+        saveJSON(UNIT_KEY, unit);
+        document.getElementById('settings-unit').value = unit;
+        applyStaticTranslations();
+        renderAll();
+        updateFormLiveStatus();
+      }
+
+      function createSeedEntries() {
+        const now = new Date();
+        const pattern = [
+          { d: 13, h: 7, m: 30, val: 112, ctx: 'jejum', moods: ['bem'], energy: 4 },
+          { d: 13, h: 14, m: 15, val: 156, ctx: 'pos', moods: ['disposto'], energy: 4 },
+          { d: 12, h: 7, m: 20, val: 134, ctx: 'jejum', moods: ['cansado'], energy: 2 },
+          { d: 12, h: 19, m: 0, val: 192, ctx: 'antes', moods: ['estressado', 'cansado'], energy: 2 },
+          { d: 11, h: 7, m: 45, val: 108, ctx: 'jejum', moods: ['disposto'], energy: 5 },
+          { d: 11, h: 21, m: 30, val: 124, ctx: 'dormir', moods: ['bem'], energy: 4 },
+          { d: 10, h: 8, m: 0, val: 65, ctx: 'jejum', moods: ['tonto', 'fome'], energy: 1 },
+          { d: 10, h: 14, m: 10, val: 144, ctx: 'pos', moods: ['bem'], energy: 3 },
+          { d: 9, h: 7, m: 15, val: 118, ctx: 'jejum', moods: ['disposto'], energy: 4 },
+          { d: 9, h: 20, m: 15, val: 174, ctx: 'pos', moods: ['cansado'], energy: 2 },
+          { d: 8, h: 7, m: 40, val: 142, ctx: 'jejum', moods: ['cansado', 'sede'], energy: 2 },
+          { d: 8, h: 13, m: 50, val: 162, ctx: 'pos', moods: ['bem'], energy: 3 },
+          { d: 7, h: 7, m: 30, val: 104, ctx: 'jejum', moods: ['disposto'], energy: 5 },
+          { d: 6, h: 7, m: 25, val: 115, ctx: 'jejum', moods: ['bem'], energy: 4 },
+          { d: 6, h: 14, m: 20, val: 188, ctx: 'pos', moods: ['cansado', 'sede'], energy: 2 },
+          { d: 5, h: 7, m: 30, val: 128, ctx: 'jejum', moods: ['estressado'], energy: 2 },
+          { d: 5, h: 21, m: 45, val: 132, ctx: 'dormir', moods: ['bem'], energy: 3 },
+          { d: 4, h: 7, m: 10, val: 102, ctx: 'jejum', moods: ['disposto'], energy: 5 },
+          { d: 4, h: 14, m: 5, val: 138, ctx: 'pos', moods: ['disposto'], energy: 4 },
+          { d: 3, h: 7, m: 35, val: 148, ctx: 'jejum', moods: ['cansado'], energy: 2 },
+          { d: 3, h: 19, m: 30, val: 196, ctx: 'pos', moods: ['estressado', 'cansado'], energy: 2 },
+          { d: 2, h: 7, m: 20, val: 109, ctx: 'jejum', moods: ['bem'], energy: 4 },
+          { d: 2, h: 14, m: 10, val: 146, ctx: 'pos', moods: ['disposto'], energy: 4 },
+          { d: 1, h: 7, m: 30, val: 116, ctx: 'jejum', moods: ['disposto'], energy: 4 },
+          { d: 1, h: 21, m: 20, val: 126, ctx: 'dormir', moods: ['bem'], energy: 3 },
+          { d: 0, h: 7, m: 25, val: 111, ctx: 'jejum', moods: ['disposto'], energy: 4 }
+        ];
+        return pattern.map((p, idx) => {
+          const dt = new Date(now);
+          dt.setDate(now.getDate() - p.d);
+          dt.setHours(p.h, p.m, 0, 0);
+          return {
+            id: 'seed-' + idx,
+            timestamp: dt.getTime(),
+            value: p.val,
+            context: p.ctx,
+            moods: p.moods,
+            energy: p.energy,
+            note: ''
+          };
+        }).sort((a, b) => a.timestamp - b.timestamp);
+      }
+
+      if (!entries || !Array.isArray(entries)) {
+        entries = createSeedEntries();
+        saveJSON(STORAGE_KEY, entries);
+      }
+
+      function getContextLabel(id) { return t(`ctx_${id}`); }
+      function getMoodObj(id) {
+        const found = MOOD_DEFS.find(m => m.id === id) || { id, emoji: '•' };
+        return { id, emoji: found.emoji, label: t(`mood_${id}`) };
+      }
+      function getStatus(valMgdl, context) {
+        const isPost = context === 'pos';
+        const greenMax = isPost ? goals.highPost : goals.highFasting;
+        const redMin = isPost ? goals.alertPost : goals.alertFasting;
+        if (valMgdl < goals.low) {
+          return {
+            key: 'low', tone: 'danger',
+            label: t('statusLowLabel'), shortLabel: t('statusLowShort'),
+            title: t('statusLowTitle'), desc: t('statusLowDesc'),
+            hex: '#ef4444'
+          };
+        }
+        if (valMgdl <= greenMax) {
+          return {
+            key: 'in', tone: 'good',
+            label: t('statusGoodLabel'), shortLabel: t('statusGoodShort'),
+            title: t('statusGoodTitle'), desc: t('statusGoodDesc'),
+            hex: '#22c55e'
+          };
+        }
+        if (valMgdl < redMin) {
+          return {
+            key: 'warn', tone: 'warn',
+            label: t('statusWarnLabel'), shortLabel: t('statusWarnShort'),
+            title: t('statusWarnTitle'), desc: t('statusWarnDesc'),
+            hex: '#eab308'
+          };
+        }
+        return {
+          key: 'high', tone: 'danger',
+          label: t('statusHighLabel'), shortLabel: t('statusHighShort'),
+          title: t('statusHighTitle'), desc: t('statusHighDesc'),
+          hex: '#ef4444'
+        };
+      }
+
+      function getEmoticonSVG(statusKey, size) {
+        const s = size || 40;
+        if (statusKey === 'in') {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle cx="32" cy="32" r="29" fill="#22c55e" stroke="#15803d" stroke-width="3"/>
+            <circle cx="22" cy="25" r="3.6" fill="#052e16"/>
+            <circle cx="42" cy="25" r="3.6" fill="#052e16"/>
+            <path d="M19 37c3.2 7.5 22.8 7.5 26 0" stroke="#052e16" stroke-width="4" stroke-linecap="round"/>
+          </svg>`;
+        }
+        if (statusKey === 'warn') {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle cx="32" cy="32" r="29" fill="#eab308" stroke="#a16207" stroke-width="3"/>
+            <circle cx="22" cy="25" r="3.6" fill="#422006"/>
+            <circle cx="42" cy="25" r="3.6" fill="#422006"/>
+            <path d="M21 41l22-3" stroke="#422006" stroke-width="4" stroke-linecap="round"/>
+          </svg>`;
+        }
+        if (statusKey === 'low') {
+          return `<svg width="${s}" height="${s}" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle cx="32" cy="32" r="29" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+            <path d="M18 22l7 4M46 22l-7 4" stroke="#450a0a" stroke-width="3.2" stroke-linecap="round"/>
+            <circle cx="22" cy="29" r="3.3" fill="#450a0a"/>
+            <circle cx="42" cy="29" r="3.3" fill="#450a0a"/>
+            <path d="M20 45c3.5-6.5 20.5-6.5 24 0" stroke="#450a0a" stroke-width="4" stroke-linecap="round"/>
+            <path d="M51 11l3 5.5a3.5 3.5 0 1 1-6 0z" fill="#fef2f2" stroke="#991b1b" stroke-width="1.5"/>
+          </svg>`;
+        }
+        return `<svg width="${s}" height="${s}" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="29" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+          <path d="M18 21l8 4M46 21l-8 4" stroke="#450a0a" stroke-width="3.2" stroke-linecap="round"/>
+          <circle cx="22" cy="29" r="3.3" fill="#450a0a"/>
+          <circle cx="42" cy="29" r="3.3" fill="#450a0a"/>
+          <path d="M20 45c3.5-6.5 20.5-6.5 24 0" stroke="#450a0a" stroke-width="4" stroke-linecap="round"/>
+        </svg>`;
+      }
+
+      function setSurfaceTone(el, tone) {
+        if (!el) return;
+        el.classList.remove('tone-good-bg', 'tone-warn-bg', 'tone-danger-bg');
+        if (tone === 'good') el.classList.add('tone-good-bg');
+        else if (tone === 'warn') el.classList.add('tone-warn-bg');
+        else if (tone === 'danger') el.classList.add('tone-danger-bg');
+      }
+      function applyScreenTone(tone) {
+        const overlay = document.getElementById('ambient-overlay');
+        if (!overlay) return;
+        overlay.classList.remove('active-good', 'active-warn', 'active-danger');
+        if (tone === 'good') overlay.classList.add('active-good');
+        else if (tone === 'warn') overlay.classList.add('active-warn');
+        else if (tone === 'danger') overlay.classList.add('active-danger');
+      }
+
+      function getTodayKey() { return new Date().toISOString().slice(0, 10); }
+      function formatDateShort(ts) {
+        return new Date(ts).toLocaleDateString(lang, { day: '2-digit', month: '2-digit' });
+      }
+      function formatTime(ts) {
+        return new Date(ts).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+      }
+      function formatDateGroup(ts) {
+        const d = new Date(ts);
+        const today = new Date();
+        const yesterday = new Date();
+        yesterday.setDate(today.getDate() - 1);
+        if (d.toDateString() === today.toDateString()) return t('today');
+        if (d.toDateString() === yesterday.toDateString()) return t('yesterday');
+        return d.toLocaleDateString(lang, { weekday: 'short', day: '2-digit', month: 'short' });
+      }
+      function getFilteredByPeriod(days) {
+        if (!days) return [...entries].sort((a, b) => a.timestamp - b.timestamp);
+        const cutoff = Date.now() - days * 86400000;
+        return entries.filter(e => e.timestamp >= cutoff).sort((a, b) => a.timestamp - b.timestamp);
+      }
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+      function getCSSVar(name, fallback) {
+        const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return v || fallback;
+      }
+      function hexToRgba(color, alpha) {
+        if (color.startsWith('#')) {
+          const hex = color.slice(1);
+          const n = hex.length === 3 ? hex.split('').map(c => c + c).join('') : hex;
+          return `rgba(${parseInt(n.slice(0,2),16)}, ${parseInt(n.slice(2,4),16)}, ${parseInt(n.slice(4,6),16)}, ${alpha})`;
+        }
+        return color;
+      }
+      function escapeHTML(str) {
+        return str.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      }
+
+      function loadTodayCheckin() {
+        const today = checkins[getTodayKey()];
+        if (today) {
+          homeMoods = Array.isArray(today.moods) ? [...today.moods] : ['bem'];
+          homeEnergy = today.energy || 3;
+        } else if (entries.length) {
+          const latest = entries[entries.length - 1];
+          homeMoods = latest.moods && latest.moods.length ? [...latest.moods] : ['bem'];
+          homeEnergy = latest.energy || 3;
+        }
+      }
+
+      function openResultModal(entry) {
+        const st = getStatus(entry.value, entry.context);
+        const card = document.getElementById('result-card');
+        setSurfaceTone(card, st.tone);
+        card.style.borderColor = st.hex;
+        document.getElementById('result-emoticon').innerHTML = getEmoticonSVG(st.key, 84);
+        const badge = document.getElementById('result-badge');
+        badge.textContent = st.label;
+        badge.style.color = st.hex;
+        badge.style.borderColor = st.hex;
+        badge.style.backgroundColor = hexToRgba(st.hex, 0.14);
+        document.getElementById('result-value').textContent = formatVal(entry.value, false);
+        document.getElementById('result-value').style.color = st.hex;
+        document.getElementById('result-context').textContent = `${getContextLabel(entry.context)} · ${formatTime(entry.timestamp)}`;
+        document.getElementById('result-message').textContent = st.desc;
+        const okBtn = document.getElementById('btn-result-home');
+        okBtn.style.backgroundColor = st.hex;
+        okBtn.style.color = st.key === 'warn' ? '#271a03' : '#ffffff';
+        applyScreenTone(st.tone);
+        document.getElementById('modal-result').classList.remove('hidden');
+      }
+
+      function renderChips() {
+        // Home mood chips
+        const homeMoodEl = document.getElementById('home-mood-chips');
+        homeMoodEl.innerHTML = '';
+        MOOD_DEFS.forEach(md => {
+          const m = getMoodObj(md.id);
+          const active = homeMoods.includes(m.id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:opacity-80'
+          }`;
+          btn.textContent = `${m.emoji} ${m.label}`;
+          btn.addEventListener('click', () => {
+            if (homeMoods.includes(m.id)) {
+              if (homeMoods.length > 1) homeMoods = homeMoods.filter(x => x !== m.id);
+            } else homeMoods.push(m.id);
+            document.getElementById('checkin-saved-badge').classList.add('hidden');
+            renderChips();
+          });
+          homeMoodEl.appendChild(btn);
+        });
+
+        // Home energy buttons
+        const homeEnergyEl = document.getElementById('home-energy-buttons');
+        homeEnergyEl.innerHTML = '';
+        for (let i = 1; i <= 5; i++) {
+          const active = homeEnergy === i;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `py-2 rounded-xl text-xs font-semibold tabular-nums border transition ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:opacity-80'
+          }`;
+          btn.textContent = i;
+          btn.addEventListener('click', () => {
+            homeEnergy = i;
+            document.getElementById('checkin-saved-badge').classList.add('hidden');
+            renderChips();
+          });
+          homeEnergyEl.appendChild(btn);
+        }
+        document.getElementById('home-energy-label').textContent = `${homeEnergy}/5 · ${t(`energy_${homeEnergy}`)}`;
+
+        // Form context chips
+        const ctxEl = document.getElementById('form-context-chips');
+        ctxEl.innerHTML = '';
+        CONTEXT_IDS.forEach(cid => {
+          const active = formContext === cid;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:opacity-80'
+          }`;
+          btn.textContent = getContextLabel(cid);
+          btn.addEventListener('click', () => {
+            formContext = cid;
+            renderChips();
+            updateFormLiveStatus();
+          });
+          ctxEl.appendChild(btn);
+        });
+
+        // Form mood chips
+        const formMoodEl = document.getElementById('form-mood-chips');
+        formMoodEl.innerHTML = '';
+        MOOD_DEFS.forEach(md => {
+          const m = getMoodObj(md.id);
+          const active = formMoods.includes(m.id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:opacity-80'
+          }`;
+          btn.textContent = `${m.emoji} ${m.label}`;
+          btn.addEventListener('click', () => {
+            if (formMoods.includes(m.id)) {
+              if (formMoods.length > 1) formMoods = formMoods.filter(x => x !== m.id);
+            } else formMoods.push(m.id);
+            renderChips();
+          });
+          formMoodEl.appendChild(btn);
+        });
+
+        // Form energy buttons
+        const formEnergyEl = document.getElementById('form-energy-buttons');
+        formEnergyEl.innerHTML = '';
+        for (let i = 1; i <= 5; i++) {
+          const active = formEnergy === i;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `py-2 rounded-xl text-xs font-semibold tabular-nums border transition ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:opacity-80'
+          }`;
+          btn.textContent = i;
+          btn.addEventListener('click', () => {
+            formEnergy = i;
+            renderChips();
+          });
+          formEnergyEl.appendChild(btn);
+        }
+        document.getElementById('form-energy-label').textContent = `${formEnergy}/5 · ${t(`energy_${formEnergy}`)}`;
+      }
+
+      function populateMoodFilterDropdown() {
+        const sel = document.getElementById('filter-mood');
+        sel.innerHTML = `<option value="all">${t('anyState')}</option>`;
+        MOOD_DEFS.forEach(md => {
+          const m = getMoodObj(md.id);
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = `${m.emoji} ${m.label}`;
+          sel.appendChild(opt);
+        });
+        sel.value = historyMoodFilter;
+      }
+
+      function updateFormLiveStatus() {
+        const raw = document.getElementById('input-glucose').value;
+        const badge = document.getElementById('form-live-status');
+        const banner = document.getElementById('form-emoticon-banner');
+        const iconEl = document.getElementById('form-emoticon-icon');
+        const titleEl = document.getElementById('form-emoticon-title');
+        const descEl = document.getElementById('form-emoticon-desc');
+        const glucoseCard = document.getElementById('form-glucose-card');
+        const feelingCard = document.getElementById('form-feeling-card');
+        const parsed = parseFloat(raw);
+
+        if (!raw || isNaN(parsed) || parsed <= 0) {
+          badge.textContent = t('enterValue');
+          badge.style.color = '';
+          badge.style.borderColor = '';
+          badge.style.backgroundColor = '';
+          banner.classList.add('hidden');
+          setSurfaceTone(glucoseCard, null);
+          setSurfaceTone(feelingCard, null);
+          setSurfaceTone(banner, null);
+          if (currentTab === 'add') applyScreenTone(null);
+          return;
+        }
+
+        const valMgdl = fromInputToMgdl(parsed);
+        const st = getStatus(valMgdl, formContext);
+        badge.textContent = st.label;
+        badge.style.color = st.hex;
+        badge.style.borderColor = st.hex;
+        badge.style.backgroundColor = hexToRgba(st.hex, 0.14);
+
+        setSurfaceTone(glucoseCard, st.tone);
+        setSurfaceTone(feelingCard, st.tone);
+        setSurfaceTone(banner, st.tone);
+        banner.style.borderColor = st.hex;
+        banner.classList.remove('hidden');
+        iconEl.innerHTML = getEmoticonSVG(st.key, 52);
+        titleEl.textContent = st.title;
+        titleEl.style.color = st.hex;
+        descEl.textContent = st.desc;
+
+        if (currentTab === 'add') applyScreenTone(st.tone);
+      }
+
+      function setDefaultDateTime() {
+        const now = new Date();
+        document.getElementById('input-date').value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        document.getElementById('input-time').value = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      }
+
+      function renderHome() {
+        const sorted = [...entries].sort((a, b) => a.timestamp - b.timestamp);
+        const last = sorted[sorted.length - 1];
+        const statusEl = document.getElementById('home-last-status');
+        const feelingRow = document.getElementById('home-last-feeling-row');
+        const lastCard = document.getElementById('home-last-card');
+        const emoticonEl = document.getElementById('home-last-emoticon');
+
+        if (last) {
+          const st = getStatus(last.value, last.context);
+          setSurfaceTone(lastCard, st.tone);
+          emoticonEl.innerHTML = getEmoticonSVG(st.key, 48);
+          document.getElementById('home-last-value').textContent = formatVal(last.value, false);
+          document.getElementById('home-last-value').style.color = st.hex;
+          statusEl.textContent = st.label;
+          statusEl.style.color = st.hex;
+          statusEl.style.borderColor = st.hex;
+          statusEl.style.backgroundColor = hexToRgba(st.hex, 0.14);
+          document.getElementById('home-last-context').textContent = getContextLabel(last.context);
+          document.getElementById('home-last-time').textContent = `${formatDateGroup(last.timestamp)} · ${formatTime(last.timestamp)}`;
+          feelingRow.innerHTML = (last.moods || []).map(mid => {
+            const mo = getMoodObj(mid);
+            return `<span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs">${mo.emoji} ${mo.label}</span>`;
+          }).join('') + `<span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)]">${t('energy')} ${last.energy}/5</span>`;
+        } else {
+          setSurfaceTone(lastCard, null);
+          emoticonEl.innerHTML = '';
+          document.getElementById('home-last-value').textContent = '--';
+          document.getElementById('home-last-value').style.color = '';
+          statusEl.textContent = t('noReadings');
+          statusEl.style.color = '';
+          statusEl.style.borderColor = '';
+          statusEl.style.backgroundColor = '';
+          document.getElementById('home-last-context').textContent = t('addFirstReading');
+          document.getElementById('home-last-time').textContent = '';
+          feelingRow.innerHTML = '';
+        }
+
+        const recent = getFilteredByPeriod(7);
+        if (recent.length) {
+          const avgMg = recent.reduce((s, e) => s + e.value, 0) / recent.length;
+          const inCount = recent.filter(e => getStatus(e.value, e.context).key === 'in').length;
+          const tir = Math.round((inCount / recent.length) * 100);
+          const avgEnergy = (recent.reduce((s, e) => s + (e.energy || 3), 0) / recent.length).toFixed(1);
+          document.getElementById('kpi-avg').textContent = formatVal(avgMg, false);
+          document.getElementById('kpi-tir').textContent = `${tir}%`;
+          document.getElementById('kpi-energy').textContent = avgEnergy;
+        } else {
+          document.getElementById('kpi-avg').textContent = '--';
+          document.getElementById('kpi-tir').textContent = '--%';
+          document.getElementById('kpi-energy').textContent = '--';
+        }
+
+        renderInsight(getFilteredByPeriod(14));
+        drawCombinedChart('canvas-home-trend', recent, false);
+      }
+
+      function renderInsight(list) {
+        const el = document.getElementById('home-insight-text');
+        if (list.length < 3) {
+          el.textContent = t('insightNeedMore');
+          return;
+        }
+        const byMood = {};
+        list.forEach(e => {
+          (e.moods || []).forEach(m => {
+            if (!byMood[m]) byMood[m] = [];
+            byMood[m].push(e.value);
+          });
+        });
+        const avgOf = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+        const disp = byMood['disposto'];
+        const cans = byMood['cansado'];
+        if (disp && disp.length && cans && cans.length) {
+          const aD = avgOf(disp);
+          const aC = avgOf(cans);
+          const diffMg = aC - aD;
+          if (Math.abs(diffMg) >= 5) {
+            const diffStr = `${diffMg > 0 ? '+' : ''}${formatVal(diffMg, true)}`;
+            el.textContent = t('insightCompare', { aD: formatVal(aD, true), aC: formatVal(aC, true), diff: diffStr });
+            return;
+          }
+        }
+        const inCount = list.filter(e => getStatus(e.value, e.context).key === 'in').length;
+        const tir = Math.round((inCount / list.length) * 100);
+        el.textContent = t('insightTir', { tir, n: list.length });
+      }
+
+      function renderChartsView() {
+        document.querySelectorAll('.period-btn').forEach(btn => {
+          const d = parseInt(btn.dataset.days, 10);
+          btn.className = d === selectedPeriod
+            ? 'period-btn px-2.5 py-1 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]'
+            : 'period-btn px-2.5 py-1 rounded-lg font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        });
+
+        const data = getFilteredByPeriod(selectedPeriod);
+        drawCombinedChart('canvas-main-chart', data, true);
+
+        document.getElementById('tir-count-label').textContent = data.length === 1 ? t('readingCountOne') : t('readingsCount', { n: data.length });
+        if (!data.length) {
+          ['low', 'in', 'warn', 'high'].forEach(k => {
+            document.getElementById(`tir-bar-${k}`).style.width = '0%';
+            document.getElementById(`tir-val-${k}`).textContent = '0%';
+          });
+          document.getElementById('stat-avg').textContent = '--';
+          document.getElementById('stat-min').textContent = '--';
+          document.getElementById('stat-max').textContent = '--';
+          document.getElementById('stat-gmi').textContent = '--';
+        } else {
+          const counts = { low: 0, in: 0, warn: 0, high: 0 };
+          let sum = 0, min = Infinity, max = -Infinity;
+          data.forEach(e => {
+            counts[getStatus(e.value, e.context).key]++;
+            sum += e.value;
+            if (e.value < min) min = e.value;
+            if (e.value > max) max = e.value;
+          });
+          const avg = sum / data.length;
+          const pLow = Math.round((counts.low / data.length) * 100);
+          const pWarn = Math.round((counts.warn / data.length) * 100);
+          const pHigh = Math.round((counts.high / data.length) * 100);
+          const pIn = Math.max(0, 100 - pLow - pWarn - pHigh);
+          document.getElementById('tir-bar-low').style.width = `${pLow}%`;
+          document.getElementById('tir-bar-in').style.width = `${pIn}%`;
+          document.getElementById('tir-bar-warn').style.width = `${pWarn}%`;
+          document.getElementById('tir-bar-high').style.width = `${pHigh}%`;
+          document.getElementById('tir-val-low').textContent = `${pLow}% (${counts.low})`;
+          document.getElementById('tir-val-in').textContent = `${pIn}% (${counts.in})`;
+          document.getElementById('tir-val-warn').textContent = `${pWarn}% (${counts.warn})`;
+          document.getElementById('tir-val-high').textContent = `${pHigh}% (${counts.high})`;
+
+          document.getElementById('stat-avg').textContent = formatVal(avg, false);
+          document.getElementById('stat-min').textContent = formatVal(min, false);
+          document.getElementById('stat-max').textContent = formatVal(max, false);
+          const gmi = (3.31 + 0.02392 * avg).toFixed(1);
+          document.getElementById('stat-gmi').textContent = `${gmi}%`;
+        }
+
+        // Mood breakdown
+        const moodBox = document.getElementById('chart-mood-breakdown');
+        const moodMap = {};
+        data.forEach(e => {
+          (e.moods || []).forEach(m => {
+            if (!moodMap[m]) moodMap[m] = { sum: 0, count: 0, eSum: 0 };
+            moodMap[m].sum += e.value;
+            moodMap[m].eSum += e.energy || 3;
+            moodMap[m].count++;
+          });
+        });
+        const moodRows = Object.entries(moodMap).map(([id, st]) => ({
+          id, avg: st.sum / st.count, avgE: (st.eSum / st.count).toFixed(1), count: st.count
+        })).sort((a, b) => b.avg - a.avg);
+
+        if (!moodRows.length) {
+          moodBox.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">${t('noDataPeriod')}</p>`;
+        } else {
+          const maxAvg = Math.max(200, ...moodRows.map(r => r.avg));
+          moodBox.innerHTML = moodRows.map(r => {
+            const mo = getMoodObj(r.id);
+            const pct = Math.min(100, Math.round((r.avg / maxAvg) * 100));
+            const st = getStatus(r.avg, 'antes');
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs gap-2">
+                  <span class="font-medium truncate">${mo.emoji} ${mo.label} <span class="text-[var(--muted-foreground)] font-normal">(${r.count}× · ${t('energy')} ${r.avgE})</span></span>
+                  <span class="font-semibold tabular-nums shrink-0" style="color: ${st.hex}">${formatVal(r.avg, true)}</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-[var(--background)] overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background: ${st.hex}"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Context breakdown
+        const ctxBox = document.getElementById('chart-context-breakdown');
+        const ctxMap = {};
+        data.forEach(e => {
+          if (!ctxMap[e.context]) ctxMap[e.context] = { sum: 0, count: 0 };
+          ctxMap[e.context].sum += e.value;
+          ctxMap[e.context].count++;
+        });
+        const ctxRows = CONTEXT_IDS.filter(id => ctxMap[id]).map(id => ({
+          id, label: getContextLabel(id), avg: ctxMap[id].sum / ctxMap[id].count, count: ctxMap[id].count
+        }));
+        if (!ctxRows.length) {
+          ctxBox.innerHTML = `<p class="text-xs text-[var(--muted-foreground)]">${t('noDataPeriod')}</p>`;
+        } else {
+          const maxAvg = Math.max(200, ...ctxRows.map(r => r.avg));
+          ctxBox.innerHTML = ctxRows.map(r => {
+            const pct = Math.min(100, Math.round((r.avg / maxAvg) * 100));
+            const st = getStatus(r.avg, r.id);
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-medium">${r.label} <span class="text-[var(--muted-foreground)] font-normal">(${r.count}×)</span></span>
+                  <span class="font-semibold tabular-nums" style="color: ${st.hex}">${formatVal(r.avg, true)}</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-[var(--background)] overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background: ${st.hex}"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function drawCombinedChart(canvasId, data, interactive) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(260, rect.width || 360);
+        const height = interactive ? 240 : 175;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        const muted = getCSSVar('--muted-foreground', '#9ca3af');
+        const border = getCSSVar('--border', 'rgba(148,163,184,0.25)');
+        const success = getCSSVar('--success', '#22c55e');
+        const chart1 = getCSSVar('--chart-1', '#3b82f6');
+        const chart2 = getCSSVar('--chart-2', '#14b8a6');
+
+        if (!data.length) {
+          ctx.fillStyle = muted;
+          ctx.font = '12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(t('noDataPeriod'), width / 2, height / 2);
+          if (interactive) mainChartPoints = [];
+          return;
+        }
+
+        const pad = { top: 14, right: interactive ? 30 : 12, bottom: 26, left: unit === 'mmol/L' ? 40 : 38 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const minVal = Math.min(50, Math.floor((Math.min(...data.map(d => d.value)) - 15) / 10) * 10);
+        const maxVal = Math.max(210, Math.ceil((Math.max(...data.map(d => d.value)) + 15) / 10) * 10);
+        const yFor = v => pad.top + plotH - ((v - minVal) / (maxVal - minVal)) * plotH;
+        const xFor = i => data.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (data.length - 1)) * plotW;
+
+        // Target green band
+        const bandTop = yFor(goals.highFasting);
+        const bandBottom = yFor(goals.low);
+        ctx.fillStyle = hexToRgba(success, 0.12);
+        ctx.fillRect(pad.left, bandTop, plotW, Math.max(0, bandBottom - bandTop));
+
+        // Gridlines
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1;
+        ctx.fillStyle = muted;
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        const ticks = [minVal, goals.low, goals.highFasting, goals.highPost, maxVal]
+          .filter((v, idx, arr) => v >= minVal && v <= maxVal && arr.indexOf(v) === idx)
+          .sort((a, b) => a - b);
+        ticks.forEach(tk => {
+          const y = yFor(tk);
+          ctx.beginPath();
+          ctx.setLineDash(tk === goals.low || tk === goals.highFasting ? [4, 4] : []);
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillText(formatVal(tk, false), pad.left - 6, y);
+        });
+
+        // Energy axis
+        if (interactive) {
+          ctx.textAlign = 'left';
+          ctx.fillStyle = muted;
+          [1, 3, 5].forEach(ev => {
+            const y = pad.top + plotH - (ev / 5) * (plotH * 0.42);
+            ctx.fillText(String(ev), pad.left + plotW + 6, y);
+          });
+        }
+
+        // Energy bars
+        const barW = Math.max(3, Math.min(12, plotW / Math.max(data.length, 1) * 0.45));
+        ctx.fillStyle = hexToRgba(chart2, 0.35);
+        data.forEach((d, i) => {
+          const bh = ((d.energy || 3) / 5) * (plotH * 0.42);
+          const bx = xFor(i) - barW / 2;
+          const by = pad.top + plotH - bh;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(bx, by, barW, bh, [3, 3, 0, 0]);
+          else ctx.rect(bx, by, barW, bh);
+          ctx.fill();
+        });
+
+        // Glucose line
+        ctx.strokeStyle = chart1;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        data.forEach((d, i) => {
+          const x = xFor(i), y = yFor(d.value);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Points colored by status
+        const pts = [];
+        data.forEach((d, i) => {
+          const x = xFor(i), y = yFor(d.value);
+          const st = getStatus(d.value, d.context);
+          ctx.beginPath();
+          ctx.arc(x, y, interactive ? 4.8 : 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = st.hex;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = getCSSVar('--card', '#111827');
+          ctx.stroke();
+          pts.push({ x, y, entry: d, st });
+        });
+        if (interactive) mainChartPoints = pts;
+
+        // Date labels
+        ctx.fillStyle = muted;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.font = '12px sans-serif';
+        const labelIdxs = data.length === 1 ? [0] : data.length <= 4 ? data.map((_, i) => i) : [0, Math.floor(data.length / 2), data.length - 1];
+        labelIdxs.forEach(idx => {
+          const x = Math.max(pad.left + 16, Math.min(pad.left + plotW - 16, xFor(idx)));
+          ctx.fillText(formatDateShort(data[idx].timestamp), x, pad.top + plotH + 7);
+        });
+      }
+
+      function setupChartTooltip() {
+        const canvas = document.getElementById('canvas-main-chart');
+        const tooltip = document.getElementById('main-chart-tooltip');
+        const handleMove = (clientX, clientY) => {
+          if (!mainChartPoints.length) { tooltip.classList.add('hidden'); return; }
+          const rect = canvas.getBoundingClientRect();
+          const mx = clientX - rect.left, my = clientY - rect.top;
+          let best = null, bestDist = 36;
+          mainChartPoints.forEach(p => {
+            const dist = Math.hypot(p.x - mx, p.y - my);
+            if (dist < bestDist) { bestDist = dist; best = p; }
+          });
+          if (!best) { tooltip.classList.add('hidden'); return; }
+          const e = best.entry;
+          const moodTxt = (e.moods || []).map(m => `${getMoodObj(m).emoji} ${getMoodObj(m).label}`).join(', ');
+          tooltip.innerHTML = `
+            <div class="font-semibold tabular-nums flex items-center gap-1.5" style="color: ${best.st.hex}">${getEmoticonSVG(best.st.key, 18)}<span>${formatVal(e.value, true)} · ${best.st.shortLabel}</span></div>
+            <div class="text-[var(--muted-foreground)]">${formatDateShort(e.timestamp)} ${formatTime(e.timestamp)} · ${getContextLabel(e.context)}</div>
+            ${moodTxt ? `<div class="mt-0.5">${moodTxt}</div>` : ''}
+            <div class="text-[var(--muted-foreground)]">${t('energy')}: ${e.energy || 3}/5</div>
+          `;
+          tooltip.classList.remove('hidden');
+          const tx = Math.min(rect.width - 195, Math.max(4, best.x - 80));
+          const ty = best.y < 85 ? best.y + 12 : best.y - 78;
+          tooltip.style.left = `${tx}px`;
+          tooltip.style.top = `${Math.max(4, ty)}px`;
+        };
+        canvas.addEventListener('mousemove', e => handleMove(e.clientX, e.clientY));
+        canvas.addEventListener('touchstart', e => { if (e.touches[0]) handleMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        canvas.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+      }
+
+      function renderHistory() {
+        document.querySelectorAll('.filter-status-btn').forEach(btn => {
+          btn.className = btn.dataset.status === historyStatusFilter
+            ? 'filter-status-btn shrink-0 px-3 py-1.5 rounded-full border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium'
+            : 'filter-status-btn shrink-0 px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium';
+        });
+
+        const filtered = [...entries]
+          .sort((a, b) => b.timestamp - a.timestamp)
+          .filter(e => {
+            if (historyStatusFilter !== 'all' && getStatus(e.value, e.context).key !== historyStatusFilter) return false;
+            if (historyMoodFilter !== 'all' && !(e.moods || []).includes(historyMoodFilter)) return false;
+            return true;
+          });
+
+        document.getElementById('history-total-count').textContent = filtered.length === 1 ? t('recordCountOne') : t('recordsCount', { n: filtered.length });
+        const listEl = document.getElementById('history-list');
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-center text-xs text-[var(--muted-foreground)]">${t('noHistoryMatch')}</div>`;
+          return;
+        }
+
+        const groups = {};
+        filtered.forEach(e => {
+          const k = formatDateGroup(e.timestamp);
+          if (!groups[k]) groups[k] = [];
+          groups[k].push(e);
+        });
+
+        listEl.innerHTML = Object.entries(groups).map(([label, items]) => `
+          <div class="space-y-2">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)] px-1 capitalize">${label}</div>
+            ${items.map(e => {
+              const st = getStatus(e.value, e.context);
+              const moodChips = (e.moods || []).map(mid => {
+                const mo = getMoodObj(mid);
+                return `<span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--background)] text-xs">${mo.emoji} ${mo.label}</span>`;
+              }).join('');
+              return `
+                <div class="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2 status-surface" style="border-color: ${hexToRgba(st.hex, 0.45)}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                      <span class="shrink-0">${getEmoticonSVG(st.key, 30)}</span>
+                      <span class="text-2xl font-bold tabular-nums" style="color: ${st.hex}">${formatVal(e.value, false)}</span>
+                      <span class="text-xs text-[var(--muted-foreground)]">${unit}</span>
+                      <span class="text-xs font-semibold px-2 py-0.5 rounded-full border" style="color: ${st.hex}; border-color: ${st.hex}; background: ${hexToRgba(st.hex, 0.12)}">${st.label}</span>
+                    </div>
+                    <button type="button" data-del="${e.id}" class="btn-del text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] px-1.5 py-0.5">${t('deleteBtn')}</button>
+                  </div>
+                  <div class="text-xs text-[var(--muted-foreground)]">${formatTime(e.timestamp)} · ${getContextLabel(e.context)} · ${t('energy')} ${e.energy || 3}/5</div>
+                  ${moodChips ? `<div class="flex flex-wrap gap-1.5">${moodChips}</div>` : ''}
+                  ${e.note ? `<p class="text-xs text-[var(--foreground)]/90 bg-[var(--background)] rounded-xl px-2.5 py-1.5">${escapeHTML(e.note)}</p>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('.btn-del').forEach(btn => {
+          btn.addEventListener('click', () => {
+            entries = entries.filter(e => e.id !== btn.dataset.del);
+            saveJSON(STORAGE_KEY, entries);
+            showToast(t('toastRemoved'));
+            renderAll();
+          });
+        });
+      }
+
+      function switchTab(tab) {
+        currentTab = tab;
+        ['home', 'add', 'charts', 'history'].forEach(tb => {
+          document.getElementById(`view-${tb}`).classList.toggle('hidden', tb !== tab);
+        });
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.className = `nav-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs transition ${
+            active
+              ? 'text-[var(--primary)] font-semibold'
+              : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium'
+          }`;
+        });
+        if (tab === 'add') {
+          setDefaultDateTime();
+          updateFormLiveStatus();
+        } else {
+          applyScreenTone(null);
+        }
+        if (tab === 'charts') setTimeout(renderChartsView, 20);
+        if (tab === 'home') setTimeout(renderHome, 20);
+        if (tab === 'history') renderHistory();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function renderAll() {
+        renderChips();
+        renderHome();
+        if (currentTab === 'charts') renderChartsView();
+        if (currentTab === 'history') renderHistory();
+      }
+
+      function exportCSV() {
+        const data = getFilteredByPeriod(selectedPeriod);
+        if (!data.length) { showToast(t('toastNoExport')); return; }
+        const header = t('csvHeader', { unit }) + '\n';
+        const rows = data.map(e => {
+          const dt = new Date(e.timestamp);
+          const dateStr = dt.toLocaleDateString(lang);
+          const timeStr = formatTime(e.timestamp);
+          const st = getStatus(e.value, e.context).label;
+          const ctx = getContextLabel(e.context);
+          const mood = (e.moods || []).map(m => getMoodObj(m).label).join('; ');
+          const note = `"${(e.note || '').replace(/"/g, '""')}"`;
+          return `${dateStr},${timeStr},${formatVal(e.value, false)},${st},${ctx},"${mood}",${e.energy || 3},${note}`;
+        }).join('\n');
+        const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `glicodia_${getTodayKey()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(t('toastCsvDone'));
+      }
+
+      function buildReport() {
+        const data = getFilteredByPeriod(selectedPeriod);
+        const periodLabel = selectedPeriod ? t('periodDays', { d: selectedPeriod }) : t('periodAll');
+        if (!data.length) {
+          document.getElementById('report-content').innerHTML = `<p class="text-[var(--muted-foreground)]">${t('noDataPeriod')}</p>`;
+          return '';
+        }
+        const avg = data.reduce((s, e) => s + e.value, 0) / data.length;
+        const min = Math.min(...data.map(e => e.value));
+        const max = Math.max(...data.map(e => e.value));
+        const counts = { low: 0, in: 0, warn: 0, high: 0 };
+        const moodMap = {};
+        data.forEach(e => {
+          counts[getStatus(e.value, e.context).key]++;
+          (e.moods || []).forEach(m => {
+            if (!moodMap[m]) moodMap[m] = [];
+            moodMap[m].push(e.value);
+          });
+        });
+        const tir = Math.round((counts.in / data.length) * 100);
+        const moodLines = Object.entries(moodMap).map(([m, vals]) => {
+          const mAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
+          return `• ${getMoodObj(m).label}: ${formatVal(mAvg, true)} (${vals.length}×)`;
+        }).join('\n');
+
+        document.getElementById('report-content').innerHTML = `
+          <div class="p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-1">
+            <div class="font-semibold text-sm">${t('reportHeader', { period: periodLabel })}</div>
+            <div class="text-[var(--muted-foreground)]">${t('reportGenerated', { date: new Date().toLocaleDateString(lang) })} · ${t('readingsCount', { n: data.length })}</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2.5 rounded-xl border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">${t('statAvg')}</span><strong class="text-base tabular-nums">${formatVal(avg, true)}</strong></div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">${t('inRange')}</span><strong class="text-base tabular-nums">${tir}%</strong></div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">${t('reportMinMax')}</span><strong class="tabular-nums">${formatVal(min, false)} / ${formatVal(max, false)} ${unit}</strong></div>
+            <div class="p-2.5 rounded-xl border border-[var(--border)]"><span class="text-[var(--muted-foreground)] block">${t('reportLowWarnHigh')}</span><strong class="tabular-nums">${counts.low} / ${counts.warn} / ${counts.high}</strong></div>
+          </div>
+          <div class="p-3 rounded-xl border border-[var(--border)] space-y-1">
+            <div class="font-semibold">${t('reportAvgMood')}</div>
+            ${Object.entries(moodMap).map(([m, vals]) => {
+              const mAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
+              return `<div class="flex justify-between"><span>${getMoodObj(m).emoji} ${getMoodObj(m).label} (${vals.length}×)</span><strong class="tabular-nums">${formatVal(mAvg, true)}</strong></div>`;
+            }).join('')}
+          </div>
+        `;
+        return `${t('reportHeader', { period: periodLabel })}\n${t('statAvg')}: ${formatVal(avg, true)} | ${t('inRange')}: ${tir}%\n${t('reportMinMax')}: ${formatVal(min, false)} / ${formatVal(max, false)} ${unit}\n${t('reportLowWarnHigh')}: ${counts.low} / ${counts.warn} / ${counts.high}\n\n${t('reportAvgMood')}:\n${moodLines}`;
+      }
+
+      // Event Listeners
+      document.getElementById('header-lang-select').addEventListener('change', e => setLanguage(e.target.value));
+      document.getElementById('settings-lang').addEventListener('change', e => setLanguage(e.target.value));
+      document.getElementById('settings-unit').addEventListener('change', e => {
+        setUnit(e.target.value);
+        fillGoalInputs();
+      });
+      document.getElementById('btn-toggle-unit').addEventListener('click', () => {
+        setUnit(unit === 'mg/dL' ? 'mmol/L' : 'mg/dL');
+        const input = document.getElementById('input-glucose');
+        if (input.value) {
+          const oldVal = parseFloat(input.value);
+          if (!isNaN(oldVal)) {
+            input.value = unit === 'mmol/L' ? (oldVal / MMOL_FACTOR).toFixed(1) : String(Math.round(oldVal * MMOL_FACTOR));
+            updateFormLiveStatus();
+          }
+        }
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.getElementById('btn-quick-add').addEventListener('click', () => switchTab('add'));
+      document.getElementById('btn-go-charts').addEventListener('click', () => switchTab('charts'));
+
+      document.getElementById('btn-save-checkin').addEventListener('click', () => {
+        checkins[getTodayKey()] = { moods: [...homeMoods], energy: homeEnergy, updatedAt: Date.now() };
+        saveJSON(CHECKIN_KEY, checkins);
+        document.getElementById('checkin-saved-badge').classList.remove('hidden');
+        showToast(t('toastSavedCheckin'));
+      });
+
+      document.getElementById('input-glucose').addEventListener('input', updateFormLiveStatus);
+
+      document.getElementById('form-entry').addEventListener('submit', e => {
+        e.preventDefault();
+        const parsed = parseFloat(document.getElementById('input-glucose').value);
+        const valMgdl = isNaN(parsed) ? NaN : fromInputToMgdl(parsed);
+        if (isNaN(valMgdl) || valMgdl < 20 || valMgdl > 600) {
+          showToast(t('toastInvalidRange'));
+          return;
+        }
+        const ts = new Date(`${document.getElementById('input-date').value}T${document.getElementById('input-time').value}`).getTime();
+        const newEntry = {
+          id: 'e-' + Date.now(),
+          timestamp: isNaN(ts) ? Date.now() : ts,
+          value: valMgdl,
+          context: formContext,
+          moods: [...formMoods],
+          energy: formEnergy,
+          note: document.getElementById('input-note').value.trim()
+        };
+        entries.push(newEntry);
+        entries.sort((a, b) => a.timestamp - b.timestamp);
+        saveJSON(STORAGE_KEY, entries);
+        document.getElementById('input-glucose').value = '';
+        document.getElementById('input-note').value = '';
+        updateFormLiveStatus();
+        renderAll();
+        openResultModal(newEntry);
+      });
+
+      document.getElementById('btn-result-home').addEventListener('click', () => {
+        document.getElementById('modal-result').classList.add('hidden');
+        applyScreenTone(null);
+        switchTab('home');
+      });
+      document.getElementById('btn-result-charts').addEventListener('click', () => {
+        document.getElementById('modal-result').classList.add('hidden');
+        applyScreenTone(null);
+        switchTab('charts');
+      });
+
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.addEventListener('click', () => { selectedPeriod = parseInt(btn.dataset.days, 10); renderChartsView(); });
+      });
+      document.querySelectorAll('.filter-status-btn').forEach(btn => {
+        btn.addEventListener('click', () => { historyStatusFilter = btn.dataset.status; renderHistory(); });
+      });
+      document.getElementById('filter-mood').addEventListener('change', e => { historyMoodFilter = e.target.value; renderHistory(); });
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+
+      let lastReportText = '';
+      document.getElementById('btn-open-report').addEventListener('click', () => {
+        lastReportText = buildReport();
+        document.getElementById('modal-report').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-report').addEventListener('click', () => document.getElementById('modal-report').classList.add('hidden'));
+      document.getElementById('btn-print-report').addEventListener('click', () => window.print());
+      document.getElementById('btn-copy-report').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(lastReportText); showToast(t('toastCopied')); }
+        catch { showToast(t('toastCopyFail')); }
+      });
+
+      function fillGoalInputs() {
+        document.getElementById('goal-low').value = toDisplayVal(goals.low);
+        document.getElementById('goal-high-fasting').value = toDisplayVal(goals.highFasting);
+        document.getElementById('goal-alert-fasting').value = toDisplayVal(goals.alertFasting);
+        document.getElementById('goal-high-post').value = toDisplayVal(goals.highPost);
+        document.getElementById('goal-alert-post').value = toDisplayVal(goals.alertPost);
+        document.getElementById('settings-unit').value = unit;
+        document.getElementById('settings-lang').value = lang;
+      }
+
+      document.getElementById('btn-settings').addEventListener('click', () => {
+        fillGoalInputs();
+        document.getElementById('modal-settings').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-settings').addEventListener('click', () => document.getElementById('modal-settings').classList.add('hidden'));
+      document.getElementById('btn-save-goals').addEventListener('click', () => {
+        const low = fromInputToMgdl(parseFloat(document.getElementById('goal-low').value) || toDisplayVal(70));
+        const hf = fromInputToMgdl(parseFloat(document.getElementById('goal-high-fasting').value) || toDisplayVal(130));
+        const af = Math.max(hf + 10, fromInputToMgdl(parseFloat(document.getElementById('goal-alert-fasting').value) || toDisplayVal(180)));
+        const hp = fromInputToMgdl(parseFloat(document.getElementById('goal-high-post').value) || toDisplayVal(180));
+        const ap = Math.max(hp + 10, fromInputToMgdl(parseFloat(document.getElementById('goal-alert-post').value) || toDisplayVal(240)));
+        goals = { low, highFasting: hf, alertFasting: af, highPost: hp, alertPost: ap };
+        saveJSON(GOALS_KEY, goals);
+        document.getElementById('modal-settings').classList.add('hidden');
+        showToast(t('toastGoalsSaved'));
+        updateFormLiveStatus();
+        renderAll();
+      });
+      document.getElementById('btn-restore-demo').addEventListener('click', () => {
+        entries = createSeedEntries();
+        saveJSON(STORAGE_KEY, entries);
+        document.getElementById('modal-settings').classList.add('hidden');
+        showToast(t('toastDemoRestored'));
+        renderAll();
+      });
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        entries = [];
+        saveJSON(STORAGE_KEY, entries);
+        document.getElementById('modal-settings').classList.add('hidden');
+        showToast(t('toastCleared'));
+        renderAll();
+      });
+
+      if (loadJSON(BANNER_KEY, false)) document.getElementById('demo-banner').classList.add('hidden');
+      document.getElementById('btn-dismiss-banner').addEventListener('click', () => {
+        document.getElementById('demo-banner').classList.add('hidden');
+        saveJSON(BANNER_KEY, true);
+      });
+
+      window.addEventListener('themechange', () => {
+        if (currentTab === 'home') renderHome();
+        if (currentTab === 'charts') renderChartsView();
+      });
+      window.addEventListener('resize', () => {
+        if (currentTab === 'home') drawCombinedChart('canvas-home-trend', getFilteredByPeriod(7), false);
+        if (currentTab === 'charts') drawCombinedChart('canvas-main-chart', getFilteredByPeriod(selectedPeriod), true);
+      });
+
+      // Boot
+      populateLangSelects();
+      applyStaticTranslations();
+      loadTodayCheckin();
+      setDefaultDateTime();
+      setupChartTooltip();
+      renderAll();
+      switchTab('home');
+    })();
+  </script>
+</body>
+</html>
